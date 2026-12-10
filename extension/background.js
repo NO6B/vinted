@@ -129,7 +129,10 @@ async function observe(items, tabId) {
   });
   await record(items, reply);
   for (const d of alerts) await alert(d, s);
-  if (fromWatch && items.length) await endScan();
+  if (fromWatch && items.length) {
+    await chrome.storage.session.set({ lastCount: items.length });
+    await endScan();
+  }
   return reply;
 }
 
@@ -191,14 +194,88 @@ async function tick() {
   const every = Math.max(MIN_INTERVAL, due.minutes || 5) * 60e3;
   due.nextAt = now + every * (1 + Math.random() * 0.3);
   await set({ searches });
-  const url = new URL(due.url);
+  await openScan(due);
+}
+
+async function openScan(search) {
+  const url = new URL(search.url);
   url.searchParams.set("order", "newest_first");
   const tab = await chrome.tabs.create({ url: url.href, active: false });
-  await chrome.storage.session.set({ scanning: { tabId: tab.id, startedAt: now } });
+  await chrome.storage.session.set({ scanning: { tabId: tab.id, startedAt: Date.now() } });
+}
+
+// ---- Actualisation à l'ouverture de l'extension : pas besoin d'aller sur Vinted ----
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const session = (key) => chrome.storage.session.get(key).then((v) => v[key]);
+const progress = (message) => chrome.storage.session.set({ progress: message });
+let refreshing = false;
+
+async function waitIdle(seconds) {
+  for (let i = 0; i < seconds * 2 && (await session("scanning")); i++) await sleep(500);
+  await endScan();
+}
+
+// Recherches créées toutes seules au premier lancement : rien à saisir.
+const STARTERS = ["nike veste", "adidas veste", "carhartt veste", "ralph lauren pull", "the north face doudoune", "nike sweat",
+  "adidas sweat", "carhartt pantalon", "ralph lauren chemise", "the north face veste", "lacoste sweat", "levis jean"];
+
+async function seed() {
+  const { searches, seeded } = await get({ searches: [], seeded: false });
+  if (seeded) return; // des recherches supprimées ne reviennent pas
+  const { domain } = await settings();
+  for (const query of STARTERS) {
+    const url = new URL(`https://${domain}/catalog`);
+    url.searchParams.set("search_text", query);
+    if (!searches.some((q) => q.url === url.href)) searches.push({ name: query, url: url.href, minutes: 10 });
+  }
+  await set({ searches, seeded: true });
+}
+
+async function refresh() {
+  if (refreshing) return {};
+  refreshing = true;
+  try {
+    await seed();
+    if (Date.now() - ((await session("blockedAt")) || 0) < 15 * 60e3) {
+      await progress("Vinted demande une vérification : ouvre vinted et valide-la, puis réessaie dans quelques minutes.");
+      return {};
+    }
+    const { searches } = await get({ searches: [] });
+    // Au plus 6 recherches, et jamais la même deux fois en moins de 3 minutes.
+    const due = searches.filter((q) => Date.now() - (q.lastAt || 0) > MIN_INTERVAL * 60e3)
+      .sort((a, b) => (a.lastAt || 0) - (b.lastAt || 0)).slice(0, 6);
+    let empty = 0;
+    for (const [i, q] of due.entries()) {
+      await progress(`Recherche ${i + 1}/${due.length} : ${q.name}…`);
+      await waitIdle(30);
+      await chrome.storage.session.remove("lastCount");
+      const current = (await get({ searches: [] })).searches;
+      const saved = current.find((x) => x.url === q.url);
+      if (!saved) continue;
+      saved.lastAt = Date.now();
+      saved.nextAt = Date.now() + Math.max(MIN_INTERVAL, saved.minutes || 5) * 60e3;
+      await set({ searches: current });
+      await openScan(saved);
+      await waitIdle(30);
+      if (Date.now() - ((await session("blockedAt")) || 0) < 60e3) {
+        await progress("Vinted demande une vérification : actualisation arrêtée.");
+        return {};
+      }
+      if (!(await session("lastCount"))) empty++;
+      if (i < due.length - 1) await sleep(3000 + Math.random() * 4000);
+    }
+    await progress(empty ? `${empty} recherche(s) sans annonce lue : ouvre Vinted et lance le Diagnostic.`
+      : due.length ? `À jour (${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}).`
+      : searches.length ? "Déjà à jour (actualisé il y a moins de 3 minutes)." : "");
+    return {};
+  } finally {
+    refreshing = false;
+  }
 }
 
 // Vérification anti-robot : on s'arrête, on ne la contourne pas.
 async function blocked() {
+  await chrome.storage.session.set({ blockedAt: Date.now() });
   const { watching } = await get({ watching: false });
   if (!watching) return;
   await set({ watching: false });
@@ -310,6 +387,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (msg.target === "offscreen") return; // traité par la page invisible
   if (msg.type === "vision") return done(locked(() => vision(msg.ids)));
   if (msg.type === "reject") return done(locked(() => reject(msg.id, msg.other)));
+  if (msg.type === "refresh") return done(refresh()); // hors file : la lecture des annonces en a besoin
   if (msg.type === "loadModel") return done(offscreen([]));
   if (msg.type === "page") return done(locked(() => page(msg.data)));
   if (msg.type === "ebay") return done(locked(() => ebay(msg.query, msg.rows)));

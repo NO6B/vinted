@@ -40,3 +40,5 @@ td input { width: 100px; margin: 0; } .row > input { width: 240px; margin: 0; }
 .pill-suspect { color: #fff; background: #c25e00; border-color: #c25e00; } .pill-rejected { color: #fff; background: #c0182b; border-color: #c0182b; }
 details { margin-top: 12px; } summary { cursor: pointer; font-weight: 700; color: var(--blue); }
 .sell b { color: var(--blue); font-size: 14px; }
+#new { flex-wrap: nowrap; } #new input { margin: 0; } #new #query { flex: 1; min-width: 0; } #new #max { width: 90px; }
+#progress { font-weight: 600; color: var(--blue); }

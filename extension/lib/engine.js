@@ -13,6 +13,7 @@
     negotiation: 0.12,   // les prix affichés sont supérieurs aux prix de vente
     shipping: 3,         // port payé à l'achat (estimation)
     resellCosts: 0,      // emballage, nettoyage...
+    domain: "www.vinted.fr",
     excludeWords: "",
     // Seules ces marques sont évaluées ; vide = toutes les marques.
     onlyBrands: "nike, jordan, adidas, new balance, puma, asics, salomon, the north face, carhartt, ralph lauren, lacoste, " +

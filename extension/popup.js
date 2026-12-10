@@ -23,10 +23,41 @@ async function render() {
       await chrome.storage.local.set({ searches });
       render();
     } }),
-  )) : [el("div", { className: "muted", textContent: "Aucune. Ouvre une recherche Vinted puis clique sur +." })]));
+  )) : [el("div", { className: "muted", textContent: "Aucune recherche." })]));
 
   renderList(deals, feed);
 }
+
+async function showProgress() {
+  const { progress } = await chrome.storage.session.get("progress");
+  $("progress").textContent = progress || "";
+}
+
+const refresh = () => chrome.runtime.sendMessage({ type: "refresh" });
+
+async function addSearches(queries, max) {
+  const { searches, settings } = await chrome.storage.local.get({ searches: [], settings: {} });
+  const domain = settings.domain || "www.vinted.fr";
+  for (const query of queries) {
+    const url = new URL(`https://${domain}/catalog`);
+    url.searchParams.set("search_text", query);
+    if (max) url.searchParams.set("price_to", max);
+    if (!searches.some((q) => q.url === url.href)) searches.push({ name: max ? `${query} (≤ ${max})` : query, url: url.href, minutes: 10 });
+  }
+  await chrome.storage.local.set({ searches });
+  await render();
+  refresh();
+}
+
+$("new").onsubmit = (e) => {
+  e.preventDefault();
+  const query = $("query").value.trim();
+  if (!query) return;
+  addSearches([query], $("max").value);
+  $("new").reset();
+};
+$("refresh").onclick = refresh;
+chrome.storage.onChanged.addListener((changes, area) => { if (area === "session" && changes.progress) showProgress(); });
 
 const LABELS = { deal: "🔥", suspect: "⚠️ à vérifier", rejected: "⛔ écarté", unknown: "… cote en cours", sold: "✓ vendu", normal: "" };
 const outputs = new Map(); // analyses IA déjà demandées
@@ -60,7 +91,7 @@ function card(d, isDeal) {
   return el("div", { className: "deal" }, el("img", { src: d.image || "icons/128.png", loading: "lazy" }), info);
 }
 
-let tab = "feed";
+let tab = "deals";
 function renderList(deals, feed) {
   const word = $("filter").value.trim().toLowerCase();
   const match = (d) => `${d.brand} ${d.title} ${d.size}`.toLowerCase().includes(word);
@@ -71,8 +102,8 @@ function renderList(deals, feed) {
   for (const name of ["feed", "deals"]) $(`tab-${name}`).classList.toggle("active", tab === name);
   const list = (tab === "feed" ? all : good).filter(match).slice(0, 100);
   $("list").replaceChildren(...(list.length ? list.map((d) => card(d, tab === "deals")) : [el("div", { className: "muted",
-    textContent: word ? "Aucun article ne correspond." : tab === "feed" ? "Ouvre une recherche Vinted (recharge la page si elle était déjà ouverte)."
-      : "Rien pour l'instant. Fais défiler des résultats pour nourrir la cote." })]));
+    textContent: word ? "Aucun article ne correspond." : tab === "feed" ? "Recherche en cours : les articles arrivent ici tout seuls."
+      : "Pas encore d'affaire. Les articles lus sont dans « Articles vus »." })]));
 }
 
 for (const name of ["feed", "deals"]) $(`tab-${name}`).onclick = () => { tab = name; render(); };
@@ -130,3 +161,7 @@ $("board").onclick = () => chrome.tabs.create({ url: "dashboard.html" });
 $("options").onclick = () => chrome.runtime.openOptionsPage();
 chrome.storage.onChanged.addListener((changes) => { if (changes.feed || changes.deals || changes.watching || changes.searches) render(); });
 render();
+showProgress();
+refresh(); // ouvrir l'extension suffit à chercher les offres
+// Panneau latéral laissé ouvert : les offres se renouvellent seules.
+if (inPanel) setInterval(refresh, 5 * 60e3);
