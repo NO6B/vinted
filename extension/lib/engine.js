@@ -13,6 +13,7 @@
     references: "",      // une ligne par cible : "air max 90 = 55"
     minAlertScore: 55,
     pauseHours: "",      // ex. "23-8" : pas de surveillance la nuit
+    ebayFactor: 0.85,    // un prix eBay vaut en général plus qu'un prix Vinted
     telegramToken: "",
     telegramChat: "",
     discordWebhook: "",
@@ -59,8 +60,19 @@
   ];
   const conditionFactor = (c) => (CONDITIONS.find(([re]) => re.test(norm(c))) || [null, 0.95])[1];
 
+  // Une même référence s'écrit de plusieurs façons.
+  const ALIASES = [
+    [/\baf ?1\b|\bairforce\b/g, "air force 1"], [/\baj ?(\d{1,2})\b/g, "jordan $1"], [/\bairmax\b/g, "air max"],
+    [/\bps([345])\b/g, "playstation $1"], [/\btnf\b/g, "the north face"], [/\blevi ?['’]s\b/g, "levis"],
+    [/\biphone(\d)/g, "iphone $1"], [/\bnb ?(\d{3,4})\b/g, "new balance $1"],
+  ];
+  const alias = (s) => ALIASES.reduce((out, [re, to]) => out.replace(re, to), String(s || "").toLowerCase());
+  const BRANDS = ["nike", "adidas", "jordan", "new balance", "the north face", "carhartt", "levis", "ralph lauren",
+    "lacoste", "stone island", "moncler", "apple", "samsung", "sony", "nintendo", "lego", "zara", "asics", "salomon",
+    "patagonia", "arc teryx", "gucci", "louis vuitton", "prada", "dior", "chanel"];
+
   // Retire du titre les nombres qui ne sont pas des références produit.
-  const clean = (title) => String(title || "").toLowerCase()
+  const clean = (title) => alias(title)
     .replace(/\d+\s?%/g, " ")
     .replace(/\d+(?:[.,]\d+)?\s?(?:€|£|\$|euros?\b|eur\b)/g, " ")
     .replace(/\b(?:taille|size|talla|pointure|gr\.)\s*:?\s*(?:\d+(?:[.,]\d)?|x{0,3}[sl]|m)(?![a-z0-9])/g, " ")
@@ -70,7 +82,8 @@
     .replace(/\bt[ -]shirt\b/g, "tshirt");
 
   function features(item) {
-    const brand = norm(item.brand);
+    // Marque absente : on la cherche dans le titre.
+    const brand = norm(item.brand) || BRANDS.find((b) => ` ${norm(clean(item.title))} `.includes(` ${b} `)) || "";
     const brandWords = new Set(brand.split(" "));
     const words = norm(clean(item.title)).split(" ").filter((w) => w && !brandWords.has(w));
     const tokens = new Set(words.filter((w) => w.length > 1 && !STOP.has(w)));
@@ -160,15 +173,112 @@
     return index;
   }
 
-  function evaluate(item, index, userSettings = {}) {
+  // Mots les plus identifiants d'une annonce, pour chercher ses ventes ailleurs.
+  function searchQuery(item) {
+    const brand = norm(item.brand);
+    const words = norm(clean(item.title)).split(" ").filter((w) => w && (/\d/.test(w) || (w.length > 1 && !STOP.has(w))));
+    const sizeWords = new Set(norm(item.size).split(" "));
+    const kept = words.filter((w) => !sizeWords.has(w) && !brand.split(" ").includes(w));
+    return [brand, ...[...new Set(kept)].slice(0, 4)].filter(Boolean).join(" ");
+  }
+
+  const contains = (text, words) => words.every((w) => ` ${text} `.includes(` ${w} `));
+  const signature = (f) => [f.variants, f.accessory, f.kids, f.lot].join("/");
+
+  // Résume une page « objets vendus » ; null si les données sont trop maigres ou disparates.
+  function summarizeSold(query, rows, now = Date.now()) {
+    const q = features({ title: query, brand: "", size: "" });
+    const words = norm(clean(query)).split(" ").filter(Boolean);
+    if (words.length < 2 || (!q.models && words.length < 3)) return null;
+    const currency = rows[0]?.currency;
+    let kept = rows.filter((r) => {
+      if (r.currency !== currency || riskWords(r.title).length) return false;
+      const text = norm(clean(r.title));
+      const f = features({ title: r.title, brand: "", size: "" });
+      const matched = words.filter((w) => contains(text, [w])).length;
+      return matched >= Math.ceil(words.length * 0.75) && contains(text, q.models.split("|").filter(Boolean))
+        && f.accessory === q.accessory && f.lot === q.lot && f.kids === q.kids
+        && contains(text, q.variants.split("|").filter(Boolean))
+        && ![...VARIANTS].some((v) => contains(text, [v]) && !words.includes(v));
+    }).map((r) => ({ value: r.price, weight: 1 }));
+    if (kept.length) kept = trim(kept);
+    if (kept.length < 5) return null;
+    const values = kept.map((k) => k.value).sort((a, b) => a - b);
+    const median = quantile(values, 0.5);
+    if ((quantile(values, 0.75) - quantile(values, 0.25)) / median > 0.8) return null;
+    return { query: words.join(" "), median: round(median), n: kept.length, currency, date: now };
+  }
+
+  function findLookup(item, f, lookups, now = Date.now()) {
+    const text = norm(clean(`${item.brand} ${item.title}`));
+    return Object.values(lookups || {})
+      .filter((l) => l.currency === item.currency && now - l.date < 30 * 864e5)
+      .filter((l) => {
+        const q = features({ title: l.query, brand: "", size: "" });
+        return contains(text, l.query.split(" ")) && signature(q) === signature({ ...f, variants: q.models ? f.variants : q.variants });
+      })
+      .sort((a, b) => b.query.length - a.query.length)[0] || null;
+  }
+
+  const DEFECTS = ["tache", "taches", "tachee", "trou", "trous", "troue", "dechire", "dechirure", "accroc", "bouloche",
+    "bouloches", "rayure", "rayures", "raye", "fissure", "fele", "decolore", "jauni", "abime", "abimee", "usure",
+    "usee", "manque", "manquant", "repare", "odeur", "stain", "stains", "hole", "scratch", "scratches", "damaged", "flaw"];
+  const SCAM = ["paypal", "virement", "whatsapp", "western union", "hors vinted", "en dehors de vinted",
+    "telegram", "snapchat", "mandat", "paiement direct"];
+  const NEGATIONS = new Set(["aucun", "aucune", "pas", "sans", "ni", "no", "not", "without", "jamais", "zero"]);
+
+  // Cherche un mot, sauf s'il est nié juste avant (« aucune tache », « pas de trou »).
+  function affirmed(text, term) {
+    const words = text.split(" "), parts = term.split(" ");
+    return words.some((_, i) => parts.every((p, j) => words[i + j] === p)
+      && !words.slice(Math.max(0, i - 3), i).some((w) => NEGATIONS.has(w)));
+  }
+
+  function inspect({ title = "", description = "", seller = null }) {
+    // Par proposition : « pas porté, petite tache » ne doit pas nier la tache.
+    const clauses = `${title}. ${description}`.split(/[.,;!?\n]|\bmais\b/i)
+      .map((c) => norm(c).replace(/ne manque rien|rien ne manque/g, ""));
+    const said = (w) => clauses.some((c) => affirmed(c, w));
+    const critical = RISK.filter((w) => w !== "recherche" && said(w));
+    const defects = DEFECTS.filter(said);
+    const warnings = SCAM.filter(said).map((w) => `Mention « ${w} » : ne paie jamais hors de Vinted`);
+    if (seller && seller.reviews === 0) warnings.push("Vendeur sans aucun avis");
+    else if (seller && seller.rating && seller.rating < 4.5) warnings.push(`Note vendeur faible : ${seller.rating}/5`);
+    if (description.trim().length < 25) warnings.push("Description très courte : demande des photos des défauts et étiquettes");
+    return { critical, defects, warnings };
+  }
+
+  // Mesure réelle : à quel point la cote retrouve le prix des articles vendus.
+  function backtest(database, settings = {}) {
+    const index = buildIndex(database, settings);
+    const errors = [];
+    for (const item of database.filter((i) => i.sold).slice(0, 300)) {
+      const r = evaluate(item, index, { ...settings, references: "" });
+      if (r.market) errors.push(Math.abs(r.market - item.price) / item.price);
+    }
+    errors.sort((a, b) => a - b);
+    return { n: errors.length, medianError: errors.length ? round(quantile(errors, 0.5)) : null };
+  }
+
+  // Corrige les estimations d'après les reventes réellement encaissées.
+  function calibration(journal) {
+    const ratios = Object.values(journal || {}).filter((j) => j.soldFor > 0 && j.estimate > 0)
+      .map((j) => j.soldFor / j.estimate).sort((a, b) => a - b);
+    return ratios.length < 5 ? 1 : round(Math.max(0.6, Math.min(1.2, quantile(ratios, 0.5))));
+  }
+
+  function evaluate(item, index, userSettings = {}, extra = {}) {
     const s = { ...DEFAULTS, ...userSettings };
-    const risks = riskWords(item.title, s.excludeWords);
+    const risks = [...new Set([...riskWords(item.title, s.excludeWords), ...(item.critical || [])])];
     if (risks.length) return { verdict: "rejected", score: 0, reasons: [`Mots à risque : ${risks.join(", ")}`] };
 
     const f = features(item);
     const factor = conditionFactor(item.condition);
     const target = reference(item, f, s.references);
     let market, resale, confidence, count = 0, sold = 0, low = null, high = null;
+
+    const lookup = target ? null : findLookup(item, f, extra.lookups);
+    const external = lookup ? lookup.median * s.ebayFactor * factor : 0;
 
     if (target) {
       market = resale = target.price * factor;
@@ -194,10 +304,14 @@
       }
       if (comps.length) comps = trim(comps);
       count = comps.length;
-      if (count < s.minComparables) {
+      if (count < s.minComparables && !lookup) {
         return { verdict: "unknown", score: 0, comparables: count,
           reasons: [`${count}/${s.minComparables} annonces comparables`] };
       }
+      if (count < s.minComparables) {
+        market = resale = external;
+        confidence = clamp(0.4 + lookup.n / 100);
+      } else {
       const soldComps = comps.filter((c) => c.sold), asking = comps.filter((c) => !c.sold);
       sold = soldComps.length;
       // Plus il y a de ventes réelles, moins les prix demandés comptent.
@@ -212,7 +326,17 @@
       high = quantile(values, 0.75) * factor;
       const dispersion = (high - low) / market;
       confidence = clamp(clamp(count / 20) * 0.5 + clamp(1 - dispersion) * 0.5 + alpha * 0.15);
+      if (lookup) { // deux sources indépendantes : moyenne, confiance selon leur accord
+        const gap = Math.abs(external - market) / market;
+        market = (market + external) / 2;
+        resale = (resale + external) / 2;
+        confidence = clamp(confidence + (gap < 0.2 ? 0.15 : gap > 0.5 ? -0.25 : 0));
+      }
+      }
     }
+
+    const defects = item.defects || [];
+    resale *= (extra.calibration || 1) * (1 - Math.min(0.4, defects.length * 0.12));
 
     const protection = item.total ?? item.price * 1.05 + 0.7;
     const cost = protection + s.shipping;
@@ -237,17 +361,21 @@
       `Prix article maximal conseillé : ${maxOffer}`,
     ];
     if (item.previousPrice > item.price) reasons.push(`Prix en baisse : ${item.previousPrice} → ${item.price}`);
+    if (lookup) reasons.push(`eBay vendus « ${lookup.query} » : médiane ${lookup.median} sur ${lookup.n} ventes`);
+    if (defects.length) reasons.push(`Défauts signalés : ${defects.join(", ")}`);
+    if (extra.calibration && extra.calibration !== 1) reasons.push(`Calibré sur tes reventes : ×${extra.calibration}`);
     if (suspect) reasons.push("Prix anormalement bas : vérifier authenticité et état");
 
     return {
       verdict: deal ? (suspect ? "suspect" : "deal") : "normal",
       score: Math.round(score), market: round(market), profit: round(profit), roi: round(roi),
       low: low && round(low), high: high && round(high), maxOffer, sold,
+      resale: round(resale), cost: round(cost), ebay: lookup ? lookup.n : 0,
       confidence: round(confidence), comparables: count, reasons,
     };
   }
 
-  const api = { DEFAULTS, evaluate, buildIndex, features, similarity, conditionFactor, norm };
+  const api = { DEFAULTS, evaluate, searchQuery, summarizeSold, inspect, backtest, calibration, buildIndex, features, similarity, conditionFactor, norm };
   root.VDHEngine = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

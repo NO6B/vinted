@@ -8,3 +8,5 @@ button { cursor: pointer; padding: 5px 10px; border-radius: 6px; border: 1px sol
 .deal img { width: 56px; height: 70px; object-fit: cover; border-radius: 6px; }
 .muted { color: #666; } .ai { white-space: pre-wrap; background: #f4f4f4; padding: 6px; border-radius: 6px; }
 label { display: block; margin: 10px 0; } input, textarea { display: block; width: 320px; padding: 5px; margin-top: 3px; }
+table { border-collapse: collapse; width: 100%; max-width: 900px; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #eee; }
+td input { width: 90px; margin: 0; } .row > input { width: 220px; }

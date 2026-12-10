@@ -1,1 +1,1 @@
-{ "name": "vinted-deal-hunter", "version": "2.0.0", "private": true, "scripts": { "test": "node --test tests/*.test.js" } }
+{ "name": "vinted-deal-hunter", "version": "3.0.0", "private": true, "scripts": { "test": "node --test tests/*.test.js" } }

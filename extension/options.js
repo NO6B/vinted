@@ -10,6 +10,7 @@ const FIELDS = [
   ["references", "Mes cibles, une par ligne : mots = prix de revente (très bon état)", "textarea"],
   ["minAlertScore", "Score minimal pour une alerte", "number"],
   ["pauseHours", "Heures sans surveillance (ex. 23-8)", "text"],
+  ["ebayFactor", "Valeur Vinted par rapport à eBay (0.85 = 15 % de moins)", "number"],
   ["telegramToken", "Telegram : token du bot (facultatif)", "password"],
   ["telegramChat", "Telegram : chat ID", "text"],
   ["discordWebhook", "Webhook Discord (facultatif)", "password"],

@@ -67,3 +67,41 @@ test("le prix maximal conseillé respecte la marge", () => {
   assert.strictEqual(run(mk(99, "Veste coupe vent", r.maxOffer)).verdict, "deal");
   assert.strictEqual(run(mk(99, "Veste coupe vent", r.maxOffer + 2)).verdict, "normal");
 });
+
+test("lit défauts, négations et arnaques dans la description", () => {
+  const ok = E.inspect({ description: "Très belle veste, aucune tache, pas de trou, jamais portée dehors." });
+  assert.deepStrictEqual([ok.defects, ok.critical, ok.warnings], [[], [], []]);
+  const bad = E.inspect({ description: "Petite tache et un trou. Paiement par paypal svp, c'est une réplique." });
+  assert.deepStrictEqual(bad.defects, ["tache", "trou"]);
+  assert.ok(bad.critical.includes("replique") && bad.warnings.length === 1);
+});
+test("un défaut baisse la revente estimée", () => {
+  assert.ok(run(mk(99, "Veste coupe vent", 12, { defects: ["tache"] })).resale < run(mk(99, "Veste coupe vent", 12)).resale);
+});
+test("ventes eBay : filtre les variantes et accessoires", () => {
+  const rows = (title, price, n) => Array.from({ length: n }, (_, i) => ({ title, price: price + i, currency: "EUR" }));
+  const s = E.summarizeSold("apple iphone 13", [...rows("Apple iPhone 13 128 Go noir", 250, 7),
+    ...rows("Apple iPhone 13 Pro", 400, 7), ...rows("Coque Apple iPhone 13", 5, 7)]);
+  assert.deepStrictEqual([s.n, s.median], [7, 253]);
+  assert.strictEqual(E.summarizeSold("nike", rows("Nike", 10, 20)), null);
+  const phone = mk(1, "iPhone 13 128 Go", 100, { brand: "Apple" });
+  const r = E.evaluate(phone, E.buildIndex([]), {}, { lookups: { a: s } });
+  assert.strictEqual(r.verdict, "deal", JSON.stringify(r));
+  const pro = E.evaluate({ ...phone, title: "iPhone 13 Pro" }, E.buildIndex([]), {}, { lookups: { a: s } });
+  assert.strictEqual(pro.verdict, "unknown");
+});
+test("reconnaît les écritures différentes", () => {
+  const f = (t, brand = "Nike") => E.features({ title: t, brand, size: "" });
+  assert.ok(E.similarity(f("AF1 blanche"), f("Air Force 1")) > 0.5);
+  assert.strictEqual(f("Sweat Carhartt gris", "").brand, "carhartt");
+});
+test("calibration et mesure de fiabilité", () => {
+  const journal = Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, { soldFor: 40, estimate: 50 }]));
+  assert.strictEqual(E.calibration(journal), 0.8);
+  assert.strictEqual(E.calibration({}), 1);
+  const test20 = E.backtest(market.map((m) => ({ ...m, sold: true })));
+  assert.ok(test20.n === 15 && test20.medianError < 0.15, JSON.stringify(test20));
+});
+test("la négation ne déborde pas sur la proposition suivante", () => {
+  assert.deepStrictEqual(E.inspect({ description: "Jamais porté, petite tache. Il ne manque rien, easy to use." }).defects, ["tache"]);
+});

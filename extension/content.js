@@ -65,6 +65,25 @@
     badge.title = r.reasons.join("\n");
   }
 
+  // Barre flottante : n'afficher que les affaires.
+  let onlyDeals = false, bar = null;
+  function toolbar(cards) {
+    if (!location.pathname.startsWith("/catalog")) { bar?.remove(); bar = null; return; }
+    if (!bar?.isConnected) {
+      bar = Object.assign(document.createElement("button"), { className: "vdh-bar", type: "button" });
+      bar.onclick = () => { onlyDeals = !onlyDeals; schedule(); toolbar(collect()); };
+      document.body.appendChild(bar);
+    }
+    let count = 0;
+    for (const [id, { root }] of cards) {
+      const good = results.get(id)?.verdict === "deal";
+      if (good) count++;
+      root.classList.toggle("vdh-hidden", onlyDeals && !good);
+    }
+    const text = onlyDeals ? `Tout afficher (${count} 🔥)` : `Affaires seulement (${count} 🔥)`;
+    if (bar.textContent !== text) bar.textContent = text;
+  }
+
   async function scan() {
     if (document.querySelector('iframe[src*="captcha-delivery"]')) {
       chrome.runtime.sendMessage({ type: "blocked" }).catch(() => {});
@@ -87,6 +106,7 @@
       }
     }
     for (const [id, { root }] of cards) if (results.has(id)) paint(root, results.get(id));
+    toolbar(cards);
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, respond) => {
@@ -105,7 +125,7 @@
 
   const schedule = () => { timer ??= setTimeout(() => { timer = null; scan(); }, 700); };
   new MutationObserver((mutations) => {
-    if (mutations.some((m) => !m.target.closest?.(".vdh-badge"))) schedule();
+    if (mutations.some((m) => !m.target.closest?.(".vdh-badge, .vdh-bar, .vdh-panel"))) schedule();
   }).observe(document.body, { childList: true, subtree: true });
   schedule();
 })();

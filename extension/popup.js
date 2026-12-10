@@ -84,6 +84,7 @@ $("diag").onclick = async () => {
     $("status").textContent = "Ouvre (ou recharge) une page Vinted avant le diagnostic.";
   }
 };
+$("board").onclick = () => chrome.tabs.create({ url: "dashboard.html" });
 $("options").onclick = () => chrome.runtime.openOptionsPage();
 chrome.storage.onChanged.addListener((changes) => { if (changes.deals || changes.watching) render(); });
 render();

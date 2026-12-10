@@ -5,3 +5,12 @@
 .vdh-suspect { background: #a65b00; }
 .vdh-rejected { background: #9b1c1c; }
 .vdh-unknown { opacity: .6; }
+.vdh-hidden { display: none !important; }
+.vdh-bar { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; padding: 10px 16px; border: 0; border-radius: 999px;
+  background: #0a7d38; color: #fff; font: 600 13px system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.vdh-panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 320px; max-height: 70vh; overflow: auto;
+  padding: 12px; border-radius: 12px; background: #fff; color: #1c1c1c; font: 13px/1.45 system-ui, sans-serif;
+  box-shadow: 0 6px 24px rgba(0,0,0,.28); text-align: left; }
+.vdh-panel strong { display: block; font-size: 15px; margin-bottom: 4px; }
+.vdh-panel button { margin: 6px 6px 0 0; padding: 5px 9px; border: 1px solid #bbb; border-radius: 6px; background: #f6f6f6; color: #1c1c1c; cursor: pointer; }
+.vdh-panel .vdh-warn { color: #9b1c1c; } .vdh-panel .vdh-ai { white-space: pre-wrap; background: #f4f4f4; padding: 6px; margin-top: 6px; }

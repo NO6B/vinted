@@ -15,6 +15,12 @@ Extension Chrome / Edge / Brave qui repère les annonces Vinted sous-évaluées.
 4. Dans **Réglages → Mes cibles**, saisis les produits dont tu connais le prix de revente (`air max 90 = 55`) : ils sont évalués sans attendre de comparables.
 5. Facultatif : dans la fenêtre de l'extension, **+ Surveiller cette page** puis **▶ Surveiller** pour des alertes (bureau, Discord, Telegram). La surveillance ouvre brièvement un onglet en arrière-plan.
 
+## Les bons réflexes (version 3)
+- **Ouvre la fiche** avant d'acheter : un panneau lit la description (défauts, réplique, paiement hors Vinted) et le vendeur.
+- **Ventes eBay réelles** : le bouton du panneau ouvre les objets vendus ; la médiane est enregistrée et mélangée à la cote Vinted.
+- **J'ai acheté**, puis note le prix de revente dans le **Tableau de bord** : après 5 reventes, les estimations se calibrent sur tes résultats.
+- Le tableau de bord mesure la fiabilité de la cote sur les ventes observées, et permet de sauvegarder tes données.
+
 ## Comment la cote est calculée
 - Comparables : même marque et devise, mêmes références (13 ≠ 14, Pro ≠ standard), même type de produit.
 - Prix ramenés à un état commun, valeurs aberrantes retirées, médiane pondérée (similarité, taille, fraîcheur).
