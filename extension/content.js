@@ -4,7 +4,11 @@
   const sent = new Map();    // id -> signature envoyée
   let timer = null;
 
+  const PRIVATE = /^\/(inbox|checkout|transaction|settings|wallet|my_orders)/;
+
   function cardRoot(link, id) {
+    const grid = link.closest('[data-testid="grid-item"]');
+    if (grid) return grid;
     let node = link;
     // Remonte tant que le parent ne contient qu'une seule annonce.
     for (let i = 0; i < 6 && node.parentElement; i++) {
@@ -25,15 +29,19 @@
       const root = cardRoot(link, id);
       const img = root.querySelector("img");
       const labels = [link.title, img?.alt, link.getAttribute("aria-label")].filter(Boolean);
-      const priceText = [...root.querySelectorAll('[data-testid*="price"]:not([data-testid*="price"] *)')]
-        .map((e) => e.textContent).join(" ");
+      const read = (selector) => root.querySelector(selector)?.textContent || "";
+      const priceText = read('[data-testid$="--price-text"]') || read('[data-testid*="price"]');
       const clone = root.cloneNode(true);
       clone.querySelector(".vdh-badge")?.remove();
-      const item = parseCard({
+      const raw = {
         href: link.href.split("?")[0], priceText, text: clone.textContent, image: img?.src,
         label: labels.sort((a, b) => b.length - a.length)[0] || "",
-      });
-      if (item) cards.set(id, { item, root });
+        brandText: read('[data-testid$="--description-title"]'),
+        subtitle: read('[data-testid$="--description-subtitle"]'),
+        status: read('[data-testid$="--status-text"]'),
+      };
+      const item = parseCard(raw);
+      if (item) cards.set(id, { item, root, raw });
     }
     return cards;
   }
@@ -47,6 +55,7 @@
     }
     const label = r.verdict === "deal" ? `🔥 ${r.score} · +${Math.round(r.profit)}`
       : r.verdict === "suspect" ? `⚠️ ${r.score} · à vérifier`
+      : r.verdict === "sold" ? "✓ vente apprise"
       : r.verdict === "rejected" ? "⛔ écarté"
       : r.verdict === "unknown" ? `… ${r.comparables}`
       : `${r.score}`;
@@ -61,25 +70,40 @@
       chrome.runtime.sendMessage({ type: "blocked" }).catch(() => {});
       return;
     }
+    if (PRIVATE.test(location.pathname)) return;
     const cards = collect();
-    const fresh = [];
-    for (const [id, { item }] of cards) {
-      const sig = `${item.price}|${item.title}`;
-      if (sent.get(id) !== sig) { sent.set(id, sig); fresh.push(item); }
-    }
-    if (fresh.length) {
+    const signature = ({ price, title, sold }) => `${price}|${title}|${sold}`;
+    const changed = [...cards].some(([id, { item }]) => sent.get(id) !== signature(item));
+    if (changed) {
+      // On réévalue toute la page : les nouvelles annonces améliorent la cote des anciennes.
+      const items = [...cards.values()].map((c) => c.item);
       try {
-        const reply = await chrome.runtime.sendMessage({ type: "observe", items: fresh });
-        for (const [id, r] of Object.entries(reply || {})) results.set(id, r);
+        const reply = await chrome.runtime.sendMessage({ type: "observe", items });
+        if (!reply || reply.error) throw new Error(reply?.error || "pas de réponse");
+        for (const item of items) sent.set(item.id, signature(item));
+        for (const [id, r] of Object.entries(reply)) results.set(id, r);
       } catch (e) {
-        fresh.forEach((i) => sent.delete(i.id));
         console.warn("[Deal Hunter]", e);
       }
     }
     for (const [id, { root }] of cards) if (results.has(id)) paint(root, results.get(id));
   }
 
-  const schedule = () => { clearTimeout(timer); timer = setTimeout(scan, 700); };
+  chrome.runtime.onMessage.addListener((msg, sender, respond) => {
+    if (msg.type !== "diagnose") return;
+    const cards = [...collect().values()];
+    respond({
+      page: location.pathname,
+      liens: document.querySelectorAll('a[href*="/items/"]').length,
+      lues: cards.length,
+      avecMarque: cards.filter((c) => c.item.brand).length,
+      avecEtat: cards.filter((c) => c.item.condition).length,
+      vendues: cards.filter((c) => c.item.sold).length,
+      exemples: cards.slice(0, 3).map(({ raw }) => ({ ...raw, image: undefined, text: raw.text.slice(0, 200) })),
+    });
+  });
+
+  const schedule = () => { timer ??= setTimeout(() => { timer = null; scan(); }, 700); };
   new MutationObserver((mutations) => {
     if (mutations.some((m) => !m.target.closest?.(".vdh-badge"))) schedule();
   }).observe(document.body, { childList: true, subtree: true });

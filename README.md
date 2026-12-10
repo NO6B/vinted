@@ -11,7 +11,9 @@ Extension Chrome / Edge / Brave qui repère les annonces Vinted sous-évaluées.
 ## Utilisation
 1. Lance une recherche **précise** (marque + type ou modèle) et fais défiler : l'extension apprend les prix.
 2. Les badges apparaissent : 🔥 affaire (score et marge), ⚠️ à vérifier, ⛔ écarté, … pas assez de données.
-3. Facultatif : dans la fenêtre de l'extension, **+ Surveiller cette page** puis **▶ Surveiller** pour des alertes (bureau, Discord). La surveillance ouvre brièvement un onglet en arrière-plan.
+3. **Pour une cote plus fiable**, ouvre le dressing de vendeurs de ta niche : les articles marqués « Vendu » sont enregistrés comme ventes réelles et pèsent plus que les prix demandés.
+4. Dans **Réglages → Mes cibles**, saisis les produits dont tu connais le prix de revente (`air max 90 = 55`) : ils sont évalués sans attendre de comparables.
+5. Facultatif : dans la fenêtre de l'extension, **+ Surveiller cette page** puis **▶ Surveiller** pour des alertes (bureau, Discord, Telegram). La surveillance ouvre brièvement un onglet en arrière-plan.
 
 ## Comment la cote est calculée
 - Comparables : même marque et devise, mêmes références (13 ≠ 14, Pro ≠ standard), même type de produit.
@@ -20,7 +22,8 @@ Extension Chrome / Edge / Brave qui repère les annonces Vinted sous-évaluées.
 - Mots à risque (réplique, HS, boîte vide…) écartés ; prix trop bas signalés.
 
 ## Limites
-- La cote repose sur les **prix demandés**, pas sur les ventes réelles.
+- Sans dressings visités, la cote repose sur les **prix demandés**, pas sur les ventes réelles. Le prix d'un article vendu est le prix affiché, pas forcément le prix négocié.
+- Si les badges manquent : bouton **Diagnostic** dans l'extension, puis envoyer le rapport copié.
 - Seuls les titres, prix, marques, états et tailles affichés sont lus. Vérifie toujours photos, description et vendeur.
 - Si Vinted change sa page, `extension/lib/parser.js` est le fichier à adapter.
 
@@ -30,7 +33,7 @@ La surveillance automatique est la fonction la plus exposée ; elle est désacti
 Pas d'achat automatique, pas de contournement de protection.
 
 ## Données
-Tout reste dans ton navigateur. Rien n'est envoyé, sauf si tu configures Discord (alertes) ou l'analyse IA (titre, prix et photo envoyés à l'API Anthropic, facturée à l'usage). La clé API est stockée en clair dans le profil du navigateur.
+Tout reste dans ton navigateur. Rien n'est envoyé, sauf si tu configures Discord ou Telegram (alertes) ou l'analyse IA (titre, prix et photo envoyés à l'API Anthropic, facturée à l'usage). La clé API est stockée en clair dans le profil du navigateur.
 
 ## Tests
 `npm test`

@@ -14,7 +14,13 @@ async function observe(items, tabId) {
   const s = await settings();
   const { db, deals, notified } = await get({ db: {}, deals: {}, notified: [] });
   const now = Date.now();
-  for (const item of items) db[item.id] = { ...item, seenAt: now };
+  const { ignored } = await get({ ignored: [] });
+  items = items.map((item) => {
+    const old = db[item.id];
+    const previousPrice = old && old.price > item.price ? old.price : old?.previousPrice;
+    return (db[item.id] = { ...item, sold: item.sold || !!old?.sold, previousPrice,
+      firstSeen: old?.firstSeen || old?.seenAt || now, seenAt: now });
+  });
 
   let list = Object.values(db).filter((i) => now - i.seenAt < MAX_AGE);
   list = list.sort((a, b) => b.seenAt - a.seenAt).slice(0, MAX_ITEMS);
@@ -22,9 +28,10 @@ async function observe(items, tabId) {
 
   const reply = {}, found = [];
   for (const item of items) {
-    const r = evaluate(item, index, s);
+    const r = item.sold ? { verdict: "sold", score: 0, reasons: ["Vente enregistrée pour la cote"] }
+      : evaluate(item, index, s);
     reply[item.id] = r;
-    if (r.verdict === "deal" || r.verdict === "suspect") {
+    if ((r.verdict === "deal" || r.verdict === "suspect") && !ignored.includes(item.id)) {
       deals[item.id] = { ...item, ...r, foundAt: deals[item.id]?.foundAt || now };
       if (!notified.includes(item.id)) found.push(deals[item.id]);
     } else delete deals[item.id];
@@ -35,7 +42,7 @@ async function observe(items, tabId) {
   // Alertes uniquement pour la surveillance : en navigation, les badges suffisent.
   const { scanning } = await chrome.storage.session.get("scanning");
   const fromWatch = scanning && scanning.tabId === tabId;
-  const alerts = fromWatch ? found.filter((d) => d.verdict === "deal").sort((a, b) => b.score - a.score).slice(0, 3) : [];
+  const alerts = fromWatch ? found.filter((d) => d.verdict === "deal" && d.score >= s.minAlertScore).sort((a, b) => b.score - a.score).slice(0, 3) : [];
   for (const d of alerts) notified.push(d.id);
 
   await set({
@@ -49,7 +56,8 @@ async function observe(items, tabId) {
 }
 
 async function alert(d, s) {
-  const text = `${d.price} ${d.currency} · cote ${d.market} · marge ≈ ${d.profit}`;
+  const text = `${d.price} ${d.currency} · cote ${d.market} · marge ≈ ${d.profit} · max ${d.maxOffer}`;
+  await telegram(d, text, s);
   chrome.notifications.create(`vdh|${d.url}`, {
     type: "basic", iconUrl: "icons/128.png", title: `🔥 ${d.score}/100 ${d.title}`.slice(0, 90), message: text,
   });
@@ -59,6 +67,14 @@ async function alert(d, s) {
       body: JSON.stringify({ content: `🔥 **${d.score}/100** ${d.title}\n${text}\n${d.url}`, allowed_mentions: { parse: [] } }),
     }).catch((e) => console.warn("Discord", e));
   }
+}
+
+async function telegram(d, text, s) {
+  if (!/^\d+:[\w-]+$/.test(s.telegramToken) || !s.telegramChat) return;
+  await fetch(`https://api.telegram.org/bot${s.telegramToken}/sendMessage`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: s.telegramChat, text: `🔥 ${d.score}/100 ${d.title}\n${text}\n${d.url}` }),
+  }).catch((e) => console.warn("Telegram", e.message));
 }
 
 chrome.notifications.onClicked.addListener((id) => {
@@ -71,7 +87,16 @@ async function endScan() {
   const { scanning } = await chrome.storage.session.get("scanning");
   if (!scanning) return;
   await chrome.storage.session.remove("scanning");
-  await chrome.tabs.remove(scanning.tabId).catch(() => {});
+  // Si tu es en train de regarder cet onglet, on le laisse ouvert.
+  const tab = await chrome.tabs.get(scanning.tabId).catch(() => null);
+  if (tab && !tab.active) await chrome.tabs.remove(tab.id).catch(() => {});
+}
+
+function paused(range, hour) {
+  const m = String(range).match(/^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/);
+  if (!m) return false;
+  const from = Number(m[1]), to = Number(m[2]);
+  return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 
 async function tick() {
@@ -81,7 +106,7 @@ async function tick() {
     return;
   }
   const { searches, watching } = await get({ searches: [], watching: false });
-  if (!watching) return;
+  if (!watching || paused((await settings()).pauseHours, new Date().getHours())) return;
   const now = Date.now();
   const due = searches.filter((q) => now >= (q.nextAt || 0)).sort((a, b) => (a.nextAt || 0) - (b.nextAt || 0))[0];
   if (!due) return;
@@ -133,11 +158,18 @@ async function analyse(id) {
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   const done = (p) => { p.then(respond, (e) => respond({ error: e.message })); return true; };
   if (msg.type === "observe") return done(locked(() => observe(msg.items, sender.tab?.id)));
+  if (msg.type === "ignore") return done(locked(async () => {
+    const { deals, ignored } = await get({ deals: {}, ignored: [] });
+    delete deals[msg.id];
+    await set({ deals, ignored: [...ignored, msg.id].slice(-1000) });
+    return {};
+  }));
   if (msg.type === "analyse") return done(analyse(msg.id));
   if (msg.type === "blocked") return done(blocked().then(endScan));
 });
 
 const arm = () => chrome.alarms.create("tick", { periodInMinutes: 1 });
+chrome.alarms.get("tick").then((a) => a || arm());
 chrome.runtime.onInstalled.addListener(arm);
 chrome.runtime.onStartup.addListener(arm);
 chrome.alarms.onAlarm.addListener(() => locked(tick));

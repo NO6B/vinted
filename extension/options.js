@@ -7,6 +7,11 @@ const FIELDS = [
   ["shipping", "Frais de port estimés", "number"],
   ["resellCosts", "Frais de revente", "number"],
   ["excludeWords", "Mots à exclure (séparés par des virgules)", "text"],
+  ["references", "Mes cibles, une par ligne : mots = prix de revente (très bon état)", "textarea"],
+  ["minAlertScore", "Score minimal pour une alerte", "number"],
+  ["pauseHours", "Heures sans surveillance (ex. 23-8)", "text"],
+  ["telegramToken", "Telegram : token du bot (facultatif)", "password"],
+  ["telegramChat", "Telegram : chat ID", "text"],
   ["discordWebhook", "Webhook Discord (facultatif)", "password"],
   ["anthropicKey", "Clé API Anthropic (facultatif, payante)", "password"],
   ["aiModel", "Modèle IA", "text"],
@@ -19,7 +24,9 @@ const status = document.getElementById("status");
   const values = { ...VDHEngine.DEFAULTS, ...settings };
   for (const [key, text, type] of FIELDS) {
     const label = document.createElement("label");
-    const input = Object.assign(document.createElement("input"), { name: key, type, value: values[key], step: "any" });
+    const input = type === "textarea"
+      ? Object.assign(document.createElement("textarea"), { name: key, rows: 5, value: values[key] })
+      : Object.assign(document.createElement("input"), { name: key, type, value: values[key], step: "any" });
     label.append(text, input);
     form.append(label);
   }
@@ -35,6 +42,6 @@ document.getElementById("save").onclick = async () => {
   status.textContent = "Enregistré.";
 };
 document.getElementById("clear").onclick = async () => {
-  await chrome.storage.local.set({ db: {}, deals: {}, notified: [] });
+  await chrome.storage.local.set({ db: {}, deals: {}, notified: [], ignored: [] });
   status.textContent = "Mémoire vidée.";
 };

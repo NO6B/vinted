@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Vinted Deal Hunter",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Repère les annonces Vinted sous-évaluées : cote du marché, marge nette, score et alertes.",
   "permissions": ["storage", "unlimitedStorage", "alarms", "notifications"],
   "host_permissions": [
@@ -9,7 +9,7 @@
     "https://www.vinted.de/*", "https://www.vinted.it/*", "https://www.vinted.nl/*",
     "https://www.vinted.pt/*", "https://www.vinted.pl/*", "https://www.vinted.lu/*",
     "https://www.vinted.at/*", "https://www.vinted.co.uk/*", "https://www.vinted.com/*",
-    "https://discord.com/api/webhooks/*", "https://api.anthropic.com/*"
+    "https://discord.com/api/webhooks/*", "https://api.anthropic.com/*", "https://api.telegram.org/*"
   ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [{
