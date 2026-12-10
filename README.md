@@ -8,6 +8,9 @@ Extension Chrome / Edge / Brave qui repère les annonces Vinted sous-évaluées.
 3. **Charger l'extension non empaquetée** → choisir le dossier `extension`.
 4. Recharger les onglets Vinted.
 
+## Prix de revente
+Chaque article évalué affiche **Revends ≈** (prix de vente visé), **rapide** (pour partir vite) et **à afficher** (avec marge de négociation). Ce sont des estimations, pas une garantie de vente.
+
 ## Utilisation
 L'onglet **Articles vus** de l'extension liste en direct les annonces lues. **Ouvrir à côté** l'affiche dans le panneau latéral, qui reste ouvert pendant que tu navigues.
 

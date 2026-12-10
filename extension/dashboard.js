@@ -24,10 +24,10 @@ async function render() {
   ].map((t) => el("div", { textContent: t })));
 
   const word = $("filter").value.toLowerCase(), min = Number($("min").value) || 0;
-  table("deals", ["Score", "Annonce", "Prix", "Cote", "Marge", "Max conseillé"], Object.values(data.deals)
+  table("deals", ["Score", "Annonce", "Prix", "Revendre à", "Gain", "Max conseillé"], Object.values(data.deals)
     .filter((d) => d.score >= min && `${d.brand} ${d.title}`.toLowerCase().includes(word))
     .sort((a, b) => b.score - a.score)
-    .map((d) => row([`${d.verdict === "suspect" ? "⚠️" : "🔥"} ${d.score}`, link(d.url, d.title), `${d.price} ${d.currency}`, d.market, d.profit, d.maxOffer])));
+    .map((d) => row([`${d.verdict === "suspect" ? "⚠️" : "🔥"} ${d.score}`, link(d.url, d.title), `${d.price} ${d.currency}`, d.sell?.target, d.profit, d.maxOffer])));
 
   table("journal", ["Article", "Coût", "Revente estimée", "Vendu à", ""], Object.values(data.journal)
     .sort((a, b) => b.boughtAt - a.boughtAt)

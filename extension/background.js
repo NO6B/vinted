@@ -15,7 +15,7 @@ async function record(items, results) {
     if (!r) return;
     const { id, title, brand, size, price, currency, image, url } = item;
     feed[id] = { id, title, brand, size, price, currency, image: image || feed[id]?.image, url,
-      verdict: r.verdict, score: r.score, market: r.market, profit: r.profit,
+      verdict: r.verdict, score: r.score, market: r.market, profit: r.profit, sell: r.sell,
       at: feed[id]?.at || now - i }; // garde l'ordre d'arrivée et celui de la page
   });
   const latest = Object.values(feed).sort((a, b) => b.at - a.at).slice(0, 300);
@@ -133,7 +133,7 @@ async function observe(items, tabId) {
 }
 
 async function alert(d, s) {
-  const text = `${d.price} ${d.currency} · cote ${d.market} · marge ≈ ${d.profit} · max ${d.maxOffer}`;
+  const text = `Achat ${d.price} ${d.currency} · revends ≈ ${d.sell.target} · gain ≈ ${d.profit}`;
   await telegram(d, text, s);
   chrome.notifications.create(`vdh|${d.url}`, {
     type: "basic", iconUrl: "icons/128.png", title: `🔥 ${d.score}/100 ${d.title}`.slice(0, 90), message: text,

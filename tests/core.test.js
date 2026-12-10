@@ -138,3 +138,10 @@ test("vêtements : types, matières, marques ignorées, points à vérifier", ()
   assert.strictEqual(run(mk(99, "Veste", 2, { brand: "Shein" })).verdict, "rejected");
   assert.ok(E.checklist(mk(1, "Jean droit", 1))[0].includes("entrejambe"));
 });
+
+test("propose un prix de revente cohérent", () => {
+  const r = run(mk(99, "Veste coupe vent", 12));
+  const { quick, target, list } = r.sell;
+  assert.ok(quick < target && target < list && target > 30 && list <= 42, JSON.stringify(r.sell));
+  assert.strictEqual(run(mk(99, "Veste coupe vent", 12), []).sell, undefined);
+});

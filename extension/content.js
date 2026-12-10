@@ -53,16 +53,16 @@
       root.classList.add("vdh-card");
       root.appendChild(badge);
     }
-    const label = r.verdict === "deal" ? `🔥 ${r.score} · +${Math.round(r.profit)}`
+    const label = r.verdict === "deal" ? `🔥 ${r.score} · revends ${r.sell.target}`
       : r.verdict === "suspect" ? `⚠️ ${r.score} · à vérifier`
       : r.verdict === "sold" ? "✓ vente apprise"
       : r.verdict === "rejected" ? "⛔ écarté"
       : r.verdict === "unknown" ? `… ${r.comparables}`
-      : `${r.score}`;
+      : r.sell ? `revends ${r.sell.target}` : `${r.score}`;
     const cls = `vdh-badge vdh-${r.verdict}`;
     if (badge.textContent !== label) badge.textContent = label;
     if (badge.className !== cls) badge.className = cls;
-    badge.title = r.reasons.join("\n");
+    badge.title = [r.sell ? `Revente : ${r.sell.target} (rapide ${r.sell.quick}, à afficher ${r.sell.list}), gain ≈ ${r.profit}` : "", ...r.reasons].filter(Boolean).join("\n");
   }
 
   // Barre flottante : n'afficher que les affaires.

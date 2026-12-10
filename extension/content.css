@@ -23,3 +23,5 @@
 .vdh-same { display: flex; gap: 6px; margin-top: 10px; } .vdh-same figure { margin: 0; width: 70px; text-align: center; }
 .vdh-same img { width: 70px; height: 86px; object-fit: cover; border: 2px solid #cfdeff; border-radius: 12px; }
 .vdh-same button { margin: 2px 0 0; padding: 0 9px; }
+.vdh-sell { margin-bottom: 8px; padding: 10px 14px; background: #eaf1ff; border-radius: 14px; }
+.vdh-sell b { display: block; font-size: 18px; color: #0057ff; }

@@ -403,11 +403,15 @@
     const suspect = item.price < market * (LUXURY.has(f.brand) ? 0.4 : 0.25);
     if (suspect) score *= 0.55;
 
+    // Prix de revente : visé, vente rapide (bas du marché), et à afficher avec marge de négociation.
+    const quick = resale * (low && low < market ? Math.max(0.7, Math.min(0.95, low / market)) : 0.85);
+    const sell = { quick: Math.floor(quick), target: Math.round(resale), list: Math.ceil(resale / (1 - s.negotiation)) };
+
     const deal = profit >= s.minProfit && roi >= s.minRoi && confidence >= s.minConfidence;
     const reasons = [
       target ? `Ta référence « ${target.key} » : ${round(market)}`
         : `Cote ≈ ${round(market)} (${count} comparables dont ${sold} vendus)`,
-      `Coût total ≈ ${round(cost)}, revente prudente ≈ ${round(resale)}`,
+      `Coût total à l'achat ≈ ${round(cost)}`,
       `Prix article maximal conseillé : ${maxOffer}`,
     ];
     if (item.previousPrice > item.price) reasons.push(`Prix en baisse : ${item.previousPrice} → ${item.price}`);
@@ -421,7 +425,7 @@
       verdict: deal ? (suspect ? "suspect" : "deal") : "normal",
       score: Math.round(score), market: round(market), profit: round(profit), roi: round(roi),
       low: low && round(low), high: high && round(high), maxOffer, sold,
-      resale: round(resale), cost: round(cost), ebay: lookup ? lookup.n : 0,
+      sell, resale: round(resale), cost: round(cost), ebay: lookup ? lookup.n : 0,
       confidence: round(confidence), comparables: count, reasons, examples,
     };
   }

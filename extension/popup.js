@@ -37,7 +37,11 @@ function card(d, isDeal) {
     el("a", { href: d.url, target: "_blank", textContent: d.title }),
     el("div", {}, el("span", { className: `pill pill-${d.verdict}`, textContent: label }),
       ` ${d.price} ${d.currency}${d.size ? ` · ${d.size}` : ""}`),
-    el("div", { className: "muted", textContent: [d.brand, d.market ? `cote ${d.market}` : "", d.profit != null ? `marge ≈ ${d.profit}` : ""].filter(Boolean).join(" · ") }));
+    el("div", { className: "muted", textContent: [d.brand, d.market ? `cote ${d.market}` : "", d.profit != null ? `gain ≈ ${d.profit}` : ""].filter(Boolean).join(" · ") }));
+  if (d.sell) {
+    info.append(el("div", { className: "sell" }, el("b", { textContent: `Revends ≈ ${d.sell.target} ${d.currency}` }),
+      ` · rapide ${d.sell.quick} · à afficher ${d.sell.list}`));
+  }
   if (isDeal) {
     const out = el("div", { className: "ai", hidden: !outputs.has(d.id), textContent: outputs.get(d.id) || "" });
     info.append(
@@ -105,7 +109,7 @@ $("toggle").onclick = async () => {
 };
 $("csv").onclick = async () => {
   const { deals } = await chrome.storage.local.get({ deals: {} });
-  const keys = ["score", "title", "brand", "price", "currency", "market", "profit", "maxOffer", "url"];
+  const keys = ["score", "title", "brand", "price", "currency", "market", "resale", "profit", "maxOffer", "url"];
   // Une apostrophe neutralise les formules qu'un titre pourrait contenir.
   const cell = (v) => `"${String(v ?? "").replace(/^([=+@\t\r]|-(?!\d))/, "'$1").replace(/"/g, '""')}"`;
   const rows = [keys, ...Object.values(deals).sort((a, b) => b.score - a.score).map((d) => keys.map((k) => d[k]))];

@@ -63,6 +63,10 @@
     panel = el("div", { className: "vdh-panel" },
       el("button", { textContent: "✕", style: "float:right;margin:6px 6px 0 8px;background:#fff", onclick: () => panel.remove() }),
       el("strong", { textContent: heading }),
+      ...(result?.sell ? [el("div", { className: "vdh-sell" },
+        el("b", { textContent: `Revends-le ≈ ${result.sell.target} ${data.currency}` }),
+        el("div", { textContent: `Vente rapide ${result.sell.quick} · à afficher ${result.sell.list}` }),
+        el("div", { textContent: r.sold ? "" : `Gain net estimé en l'achetant ${data.price} : ${result.profit} ${data.currency}` }))] : []),
       ...(result?.reasons || []).map((t) => el("div", { textContent: t })),
       ...[...inspection.critical.map((w) => `Signalé dans l'annonce : ${w}`), ...inspection.warnings]
         .map((t) => el("div", { className: "vdh-warn", textContent: `• ${t}` })),
