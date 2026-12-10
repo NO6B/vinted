@@ -6,6 +6,22 @@ const get = (defaults) => chrome.storage.local.get(defaults);
 const set = (values) => chrome.storage.local.set(values);
 const settings = async () => ({ ...DEFAULTS, ...(await get({ settings: {} })).settings });
 
+// ---- Fil des articles vus ----
+async function record(items, results) {
+  const { feed } = await get({ feed: {} });
+  const now = Date.now();
+  items.forEach((item, i) => {
+    const r = results[item.id];
+    if (!r) return;
+    const { id, title, brand, size, price, currency, image, url } = item;
+    feed[id] = { id, title, brand, size, price, currency, image: image || feed[id]?.image, url,
+      verdict: r.verdict, score: r.score, market: r.market, profit: r.profit,
+      at: feed[id]?.at || now - i }; // garde l'ordre d'arrivée et celui de la page
+  });
+  const latest = Object.values(feed).sort((a, b) => b.at - a.at).slice(0, 300);
+  await set({ feed: Object.fromEntries(latest.map((x) => [x.id, x])) });
+}
+
 // ---- Comparaison des photos ----
 const withVectors = (items, vectors) => items.map((i) => (vectors[i.id] ? { ...i, vector: vectors[i.id] } : i));
 const slim = ({ examples, ...rest }) => rest;
@@ -48,6 +64,7 @@ async function vision(ids) {
     } else delete deals[item.id];
   }
   await set({ deals });
+  await record(ids.map((id) => db[id]).filter(Boolean), results);
   return { results, remaining };
 }
 
@@ -109,6 +126,7 @@ async function observe(items, tabId) {
     deals: Object.fromEntries(keptDeals.map((d) => [d.id, d])),
     notified: notified.slice(-1000),
   });
+  await record(items, reply);
   for (const d of alerts) await alert(d, s);
   if (fromWatch && items.length) await endScan();
   return reply;
@@ -248,6 +266,7 @@ async function page(data) {
     deals[item.id] = { ...item, ...slim(result), foundAt: deals[item.id]?.foundAt || now };
   } else delete deals[item.id];
   await set({ db, deals });
+  await record([item], { [item.id]: item.sold ? { verdict: "sold", score: 0 } : result });
   const host = new URL(item.url).hostname.replace("www.vinted.", "");
   const query = searchQuery(item);
   return {

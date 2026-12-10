@@ -54,6 +54,6 @@ document.getElementById("save").onclick = async () => {
     : `Modèle de vision indisponible : ${reply?.error || "pas de réponse"}`;
 };
 document.getElementById("clear").onclick = async () => {
-  await chrome.storage.local.set({ db: {}, vectors: {}, deals: {}, notified: [], ignored: [] });
+  await chrome.storage.local.set({ db: {}, vectors: {}, feed: {}, deals: {}, notified: [], ignored: [] });
   status.textContent = "Mémoire vidée.";
 };

@@ -6,7 +6,7 @@ const el = (tag, props = {}, ...children) => {
 };
 
 async function render() {
-  const { searches, watching, deals, db } = await chrome.storage.local.get({ searches: [], watching: false, deals: {}, db: {} });
+  const { searches, watching, deals, db, feed } = await chrome.storage.local.get({ searches: [], watching: false, deals: {}, db: {}, feed: {} });
   $("toggle").textContent = watching ? "⏸ Pause" : "▶ Surveiller";
   $("status").textContent = `${Object.keys(db).length} annonces en mémoire · surveillance ${watching ? "active" : "arrêtée"}`;
 
@@ -25,25 +25,63 @@ async function render() {
     } }),
   )) : [el("div", { className: "muted", textContent: "Aucune. Ouvre une recherche Vinted puis clique sur +." })]));
 
-  const list = Object.values(deals).sort((a, b) => b.score - a.score).slice(0, 25);
-  $("deals").replaceChildren(...(list.length ? list.map((d) => {
-    const out = el("div", { className: "ai", hidden: true });
-    const info = el("div", {},
-      el("a", { href: d.url, target: "_blank", textContent: `${d.verdict === "suspect" ? "⚠️" : "🔥"} ${d.score} · ${d.title}` }),
-      el("div", { textContent: `${d.price} ${d.currency} · cote ${d.market} · marge ≈ ${d.profit}` }),
+  renderList(deals, feed);
+}
+
+const LABELS = { deal: "🔥", suspect: "⚠️ à vérifier", rejected: "⛔ écarté", unknown: "… cote en cours", sold: "✓ vendu", normal: "" };
+const outputs = new Map(); // analyses IA déjà demandées
+
+function card(d, isDeal) {
+  const label = d.verdict === "normal" ? `${d.score}/100` : d.verdict === "deal" ? `🔥 ${d.score}/100` : LABELS[d.verdict];
+  const info = el("div", {},
+    el("a", { href: d.url, target: "_blank", textContent: d.title }),
+    el("div", {}, el("span", { className: `pill pill-${d.verdict}`, textContent: label }),
+      ` ${d.price} ${d.currency}${d.size ? ` · ${d.size}` : ""}`),
+    el("div", { className: "muted", textContent: [d.brand, d.market ? `cote ${d.market}` : "", d.profit != null ? `marge ≈ ${d.profit}` : ""].filter(Boolean).join(" · ") }));
+  if (isDeal) {
+    const out = el("div", { className: "ai", hidden: !outputs.has(d.id), textContent: outputs.get(d.id) || "" });
+    info.append(
       el("div", { textContent: `Max conseillé ${d.maxOffer}${d.low ? ` · marché ${d.low}–${d.high}` : ""}${d.previousPrice > d.price ? " · ↓ prix en baisse" : ""}` }),
       el("div", { className: "muted", textContent: `${d.comparables} comparables (${d.sold || 0} vendus) · confiance ${Math.round(d.confidence * 100)} %` }),
       el("button", { textContent: "Analyse IA", onclick: async () => {
         out.hidden = false;
         out.textContent = "Analyse…";
         const r = await chrome.runtime.sendMessage({ type: "analyse", id: d.id });
+        outputs.set(d.id, r.text || r.error);
         out.textContent = r.text || r.error;
       } }),
       el("button", { textContent: "Ignorer", onclick: () => chrome.runtime.sendMessage({ type: "ignore", id: d.id }) }),
       out);
-    return el("div", { className: "deal" }, el("img", { src: d.image || "icons/128.png" }), info);
-  }) : [el("div", { className: "muted", textContent: "Rien pour l'instant. Fais défiler des résultats pour nourrir la cote." })]));
+  }
+  return el("div", { className: "deal" }, el("img", { src: d.image || "icons/128.png", loading: "lazy" }), info);
 }
+
+let tab = "feed";
+function renderList(deals, feed) {
+  const word = $("filter").value.trim().toLowerCase();
+  const match = (d) => `${d.brand} ${d.title} ${d.size}`.toLowerCase().includes(word);
+  const all = Object.values(feed).sort((a, b) => b.at - a.at);
+  const good = Object.values(deals).sort((a, b) => b.score - a.score);
+  $("tab-feed").textContent = `Articles vus (${all.length})`;
+  $("tab-deals").textContent = `Affaires (${good.length})`;
+  for (const name of ["feed", "deals"]) $(`tab-${name}`).classList.toggle("active", tab === name);
+  const list = (tab === "feed" ? all : good).filter(match).slice(0, 100);
+  $("list").replaceChildren(...(list.length ? list.map((d) => card(d, tab === "deals")) : [el("div", { className: "muted",
+    textContent: word ? "Aucun article ne correspond." : tab === "feed" ? "Ouvre une recherche Vinted (recharge la page si elle était déjà ouverte)."
+      : "Rien pour l'instant. Fais défiler des résultats pour nourrir la cote." })]));
+}
+
+for (const name of ["feed", "deals"]) $(`tab-${name}`).onclick = () => { tab = name; render(); };
+$("filter").oninput = () => render();
+
+// Le panneau latéral reste ouvert pendant la navigation.
+const inPanel = location.search.includes("panel");
+document.body.classList.toggle("popup", !inPanel);
+$("side").hidden = inPanel;
+let windowId;
+chrome.windows.getCurrent().then((w) => { windowId = w.id; });
+$("side").onclick = () => chrome.sidePanel.open({ windowId }).then(() => window.close())
+  .catch((e) => { $("status").textContent = `Panneau latéral indisponible : ${e.message}`; });
 
 $("add").onclick = async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -86,5 +124,5 @@ $("diag").onclick = async () => {
 };
 $("board").onclick = () => chrome.tabs.create({ url: "dashboard.html" });
 $("options").onclick = () => chrome.runtime.openOptionsPage();
-chrome.storage.onChanged.addListener((changes) => { if (changes.deals || changes.watching) render(); });
+chrome.storage.onChanged.addListener((changes) => { if (changes.feed || changes.deals || changes.watching || changes.searches) render(); });
 render();

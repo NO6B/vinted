@@ -1,9 +1,13 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css">
 <body class="popup">
 <h1>Vinted Deal Hunter</h1>
-<div class="row" style="flex-wrap:wrap"><button id="add">+ Surveiller cette page</button><button id="toggle"></button><button id="board">Tableau de bord</button><button id="options">Réglages</button></div>
+<div class="row"><button id="add">+ Surveiller cette page</button><button id="toggle"></button><button id="side">Ouvrir à côté</button></div>
 <div id="status" class="muted"></div>
-<h2>Recherches surveillées</h2><div id="searches"></div>
-<div class="row"><button id="csv">Exporter CSV</button><button id="diag">Diagnostic</button></div>
-<h2>Meilleures affaires</h2><div id="deals"></div>
+<div class="row tabs"><button id="tab-feed">Articles vus</button><button id="tab-deals">Affaires</button></div>
+<input id="filter" type="search" placeholder="Filtrer par mot, marque ou taille">
+<div id="list"></div>
+<details><summary>Recherches surveillées et outils</summary>
+  <div id="searches"></div>
+  <div class="row"><button id="board">Tableau de bord</button><button id="options">Réglages</button><button id="csv">Exporter CSV</button><button id="diag">Diagnostic</button></div>
+</details>
 <script src="popup.js"></script>
