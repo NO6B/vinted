@@ -48,6 +48,7 @@
 
   function paint(root, r) {
     let badge = root.querySelector(".vdh-badge");
+    if (r.verdict === "other") { badge?.remove(); return; } // marque non suivie : aucune pastille
     if (!badge) {
       badge = document.createElement("div");
       root.classList.add("vdh-card");
@@ -123,7 +124,7 @@
         if (!reply || reply.error) throw new Error(reply?.error || "pas de réponse");
         for (const item of items) sent.set(item.id, signature(item));
         for (const [id, r] of Object.entries(reply)) results.set(id, r);
-        compare(items.filter((i) => !i.sold).map((i) => i.id));
+        compare(items.filter((i) => !i.sold && reply[i.id]?.verdict !== "other").map((i) => i.id));
       } catch (e) {
         console.warn("[Deal Hunter]", e);
       }

@@ -11,6 +11,9 @@ Extension Chrome / Edge / Brave qui repère les annonces Vinted sous-évaluées.
 ## Prix de revente
 Chaque article évalué affiche **Revends ≈** (prix de vente visé), **rapide** (pour partir vite) et **à afficher** (avec marge de négociation). Ce sont des estimations, pas une garantie de vente.
 
+## Marques suivies
+Seules les grandes marques de la liste (Nike, Adidas, Jordan, The North Face, Carhartt…) sont affichées et notées. Zara et les autres sont laissées de côté. Liste modifiable dans **Réglages → Seulement ces marques**.
+
 ## Utilisation
 L'onglet **Articles vus** de l'extension liste en direct les annonces lues. **Ouvrir à côté** l'affiche dans le panneau latéral, qui reste ouvert pendant que tu navigues.
 

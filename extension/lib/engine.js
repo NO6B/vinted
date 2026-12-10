@@ -14,6 +14,10 @@
     shipping: 3,         // port payé à l'achat (estimation)
     resellCosts: 0,      // emballage, nettoyage...
     excludeWords: "",
+    // Seules ces marques sont évaluées ; vide = toutes les marques.
+    onlyBrands: "nike, jordan, adidas, new balance, puma, asics, salomon, the north face, carhartt, ralph lauren, lacoste, " +
+      "tommy hilfiger, stone island, moncler, napapijri, columbia, patagonia, arc teryx, levis, dickies, stussy, champion, " +
+      "fred perry, burberry, barbour, hugo boss, calvin klein",
     ignoredBrands: "shein, primark, kiabi, in extenso, gemo", // revente rarement rentable
     references: "",      // une ligne par cible : "air max 90 = 55"
     minAlertScore: 55,
@@ -77,7 +81,7 @@
   // Une même référence s'écrit de plusieurs façons.
   const ALIASES = [
     [/\baf ?1\b|\bairforce\b/g, "air force 1"], [/\baj ?(\d{1,2})\b/g, "jordan $1"], [/\bairmax\b/g, "air max"],
-    [/\bps([345])\b/g, "playstation $1"], [/\btnf\b/g, "the north face"], [/\blevi ?['’]s\b/g, "levis"],
+    [/\bps([345])\b/g, "playstation $1"], [/\btnf\b/g, "the north face"], [/\blevi ?['’ ] ?s\b/g, "levis"],
     [/\biphone(\d)/g, "iphone $1"], [/\bnb ?(\d{3,4})\b/g, "new balance $1"],
   ];
   const alias = (s) => ALIASES.reduce((out, [re, to]) => out.replace(re, to), String(s || "").toLowerCase());
@@ -303,8 +307,17 @@
     return CHECKS[kind];
   }
 
+  // La marque fait-elle partie de la liste choisie ? (« Adidas Originals » compte pour Adidas.)
+  function wanted(item, userSettings = {}) {
+    const list = String(userSettings.onlyBrands ?? DEFAULTS.onlyBrands).split(",").map((b) => norm(alias(b))).filter(Boolean);
+    if (!list.length) return true;
+    const brand = ` ${norm(alias(features(item).brand))} `;
+    return list.some((b) => brand.includes(` ${b} `));
+  }
+
   function evaluate(item, index, userSettings = {}, extra = {}) {
     const s = { ...DEFAULTS, ...userSettings };
+    if (!wanted(item, s)) return { verdict: "other", score: 0, reasons: [`Hors de tes marques : ${item.brand || "sans marque"}`] };
     const risks = [...new Set([...riskWords(item.title, s.excludeWords), ...(item.critical || [])])];
     if (risks.length) return { verdict: "rejected", score: 0, reasons: [`Mots à risque : ${risks.join(", ")}`] };
 
@@ -430,7 +443,7 @@
     };
   }
 
-  const api = { DEFAULTS, evaluate, checklist, searchQuery, summarizeSold, inspect, backtest, calibration, buildIndex, features, similarity, conditionFactor, norm };
+  const api = { DEFAULTS, evaluate, wanted, checklist, searchQuery, summarizeSold, inspect, backtest, calibration, buildIndex, features, similarity, conditionFactor, norm };
   root.VDHEngine = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

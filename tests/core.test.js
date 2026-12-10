@@ -56,7 +56,7 @@ test("les ventes réelles priment sur les prix demandés", () => {
   assert.ok(r.market < 30 && r.sold === 10, JSON.stringify(r));
 });
 test("référence utilisateur sans comparables, variantes respectées", () => {
-  const s = { references: "iphone 13 = 250" };
+  const s = { references: "iphone 13 = 250", onlyBrands: "" };
   const phone = (t) => E.evaluate(mk(1, t, 100, { brand: "Apple" }), E.buildIndex([]), s);
   assert.strictEqual(phone("iPhone 13 128 Go").verdict, "deal");
   assert.strictEqual(phone("iPhone 13 Pro").verdict, "unknown");
@@ -85,9 +85,9 @@ test("ventes eBay : filtre les variantes et accessoires", () => {
   assert.deepStrictEqual([s.n, s.median], [7, 253]);
   assert.strictEqual(E.summarizeSold("nike", rows("Nike", 10, 20)), null);
   const phone = mk(1, "iPhone 13 128 Go", 100, { brand: "Apple" });
-  const r = E.evaluate(phone, E.buildIndex([]), {}, { lookups: { a: s } });
+  const r = E.evaluate(phone, E.buildIndex([]), { onlyBrands: "" }, { lookups: { a: s } });
   assert.strictEqual(r.verdict, "deal", JSON.stringify(r));
-  const pro = E.evaluate({ ...phone, title: "iPhone 13 Pro" }, E.buildIndex([]), {}, { lookups: { a: s } });
+  const pro = E.evaluate({ ...phone, title: "iPhone 13 Pro" }, E.buildIndex([]), { onlyBrands: "" }, { lookups: { a: s } });
   assert.strictEqual(pro.verdict, "unknown");
 });
 test("reconnaît les écritures différentes", () => {
@@ -135,7 +135,7 @@ test("vêtements : types, matières, marques ignorées, points à vérifier", ()
   assert.strictEqual(E.similarity(f("Pull gris"), f("Sweat gris")), 0);
   assert.strictEqual(E.similarity(f("Veste cuir"), f("Veste simili cuir")), 0);
   assert.strictEqual(E.similarity(f("Veste cuir"), f("Veste")), 0);
-  assert.strictEqual(run(mk(99, "Veste", 2, { brand: "Shein" })).verdict, "rejected");
+  assert.strictEqual(E.evaluate(mk(99, "Veste", 2, { brand: "Shein" }), E.buildIndex([]), { onlyBrands: "" }).verdict, "rejected");
   assert.ok(E.checklist(mk(1, "Jean droit", 1))[0].includes("entrejambe"));
 });
 
@@ -144,4 +144,12 @@ test("propose un prix de revente cohérent", () => {
   const { quick, target, list } = r.sell;
   assert.ok(quick < target && target < list && target > 30 && list <= 42, JSON.stringify(r.sell));
   assert.strictEqual(run(mk(99, "Veste coupe vent", 12), []).sell, undefined);
+});
+
+test("seules les marques choisies sont évaluées", () => {
+  const w = (brand, s) => E.wanted(mk(1, "Veste", 1, { brand }), s);
+  for (const brand of ["Nike", "adidas Originals", "Air Jordan", "Polo Ralph Lauren", "Levi's", "Arc'teryx"]) assert.ok(w(brand), brand);
+  for (const brand of ["Zara", "H&M", "Shein", ""]) assert.ok(!w(brand), brand);
+  assert.ok(w("Zara", { onlyBrands: "" }));
+  assert.strictEqual(run(mk(99, "Veste coupe vent", 5, { brand: "Zara" })).verdict, "other");
 });

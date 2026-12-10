@@ -55,7 +55,7 @@
   function show(data, r) {
     panel?.remove();
     const { result, inspection } = r;
-    const heading = r.sold ? "✓ Vendu : prix enregistré" : inspection.critical.length ? "⛔ À éviter"
+    const heading = result?.verdict === "other" ? "Marque hors de ta liste" : r.sold ? "✓ Vendu : prix enregistré" : inspection.critical.length ? "⛔ À éviter"
       : !result ? "Prix illisible" : result.verdict === "deal" ? `🔥 Bonne affaire ${result.score}/100`
       : result.verdict === "suspect" ? "⚠️ Trop beau : à vérifier" : result.verdict === "unknown" ? "Pas assez de données"
       : `Pas une affaire (${result.score}/100)`;

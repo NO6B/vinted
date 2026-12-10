@@ -1,5 +1,5 @@
 importScripts("lib/vision.js", "lib/engine.js");
-const { DEFAULTS, evaluate, checklist, buildIndex, searchQuery, summarizeSold, inspect, calibration } = globalThis.VDHEngine;
+const { DEFAULTS, evaluate, wanted, checklist, buildIndex, searchQuery, summarizeSold, inspect, calibration } = globalThis.VDHEngine;
 const MAX_ITEMS = 8000, MAX_AGE = 45 * 864e5, MIN_INTERVAL = 3;
 
 const get = (defaults) => chrome.storage.local.get(defaults);
@@ -13,6 +13,7 @@ async function record(items, results) {
   items.forEach((item, i) => {
     const r = results[item.id];
     if (!r) return;
+    if (r.verdict === "other") { delete feed[item.id]; return; }
     const { id, title, brand, size, price, currency, image, url } = item;
     feed[id] = { id, title, brand, size, price, currency, image: image || feed[id]?.image, url,
       verdict: r.verdict, score: r.score, market: r.market, profit: r.profit, sell: r.sell,
@@ -106,7 +107,7 @@ async function observe(items, tabId) {
   const { lookups, journal } = await get({ lookups: {}, journal: {} });
   const extra = { lookups, calibration: calibration(journal) };
   for (const item of items) {
-    const r = item.sold ? { verdict: "sold", score: 0, reasons: ["Vente enregistrée pour la cote"] }
+    const r = item.sold && wanted(item, s) ? { verdict: "sold", score: 0, reasons: ["Vente enregistrée pour la cote"] }
       : slim(evaluate(withVectors([item], vectors)[0], index, s, extra));
     reply[item.id] = r;
     if ((r.verdict === "deal" || r.verdict === "suspect") && !ignored.includes(item.id)) {
@@ -266,7 +267,7 @@ async function page(data) {
     deals[item.id] = { ...item, ...slim(result), foundAt: deals[item.id]?.foundAt || now };
   } else delete deals[item.id];
   await set({ db, deals });
-  await record([item], { [item.id]: item.sold ? { verdict: "sold", score: 0 } : result });
+  await record([item], { [item.id]: item.sold && wanted(item, s) ? { verdict: "sold", score: 0 } : result });
   const host = new URL(item.url).hostname.replace("www.vinted.", "");
   const query = searchQuery(item);
   return {

@@ -10,6 +10,7 @@ const FIELDS = [
   ["visionEnabled", "Comparer les photos (modèle local, environ 25 Mo à télécharger une fois)", "checkbox"],
   ["visualMin", "Photos : en dessous, produit différent (0 à 1)", "number"],
   ["visualMatch", "Photos : au-dessus, comparable même si titre vague (0 à 1)", "number"],
+  ["onlyBrands", "Seulement ces marques (séparées par des virgules, vide = toutes)", "textarea"],
   ["ignoredBrands", "Marques à ignorer (séparées par des virgules)", "text"],
   ["references", "Mes cibles, une par ligne : mots = prix de revente (très bon état)", "textarea"],
   ["minAlertScore", "Score minimal pour une alerte", "number"],
