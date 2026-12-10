@@ -10,3 +10,4 @@ button { cursor: pointer; padding: 5px 10px; border-radius: 6px; border: 1px sol
 label { display: block; margin: 10px 0; } input, textarea { display: block; width: 320px; padding: 5px; margin-top: 3px; }
 table { border-collapse: collapse; width: 100%; max-width: 900px; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #eee; }
 td input { width: 90px; margin: 0; } .row > input { width: 220px; }
+input[type=checkbox] { display: inline-block; width: auto; margin-left: 8px; }

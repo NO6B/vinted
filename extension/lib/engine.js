@@ -1,7 +1,11 @@
 // Moteur d'évaluation : comparables similaires -> médiane pondérée robuste
 // -> valeur estimée -> marge nette -> score 0-100.
 (function (root) {
+  const Vision = root.VDHVision || require("./vision.js");
   const DEFAULTS = {
+    visionEnabled: false,
+    visualMin: 0.35,     // en dessous : photos de produits différents
+    visualMatch: 0.65,   // au-dessus : comparable même si le titre est vague
     minProfit: 8,        // marge nette minimale
     minRoi: 0.35,        // marge / coût
     minComparables: 6,
@@ -99,10 +103,13 @@
     return { brand, tokens, models, variants, accessory, type, kids, lot };
   }
 
+  // Règles strictes : aucune ressemblance de photo ne les contourne.
+  const compatible = (a, b) => a.brand === b.brand && a.kids === b.kids && a.lot === b.lot
+    && a.models === b.models && a.variants === b.variants && a.accessory === b.accessory
+    && (a.type === -1 || b.type === -1 || a.type === b.type);
+
   function similarity(a, b) {
-    if (a.brand !== b.brand || a.kids !== b.kids || a.lot !== b.lot) return 0;
-    if (a.models !== b.models || a.variants !== b.variants || a.accessory !== b.accessory) return 0;
-    if (a.type !== -1 && b.type !== -1 && a.type !== b.type) return 0;
+    if (!compatible(a, b)) return 0;
     let common = 0;
     for (const t of a.tokens) if (b.tokens.has(t)) common++;
     const union = a.tokens.size + b.tokens.size - common;
@@ -275,7 +282,7 @@
     const f = features(item);
     const factor = conditionFactor(item.condition);
     const target = reference(item, f, s.references);
-    let market, resale, confidence, count = 0, sold = 0, low = null, high = null;
+    let market, resale, confidence, count = 0, sold = 0, low = null, high = null, examples = [], photos = 0;
 
     const lookup = target ? null : findLookup(item, f, extra.lookups);
     const external = lookup ? lookup.median * s.ebayFactor * factor : 0;
@@ -288,7 +295,13 @@
       let comps = [];
       for (const c of index.get(`${item.currency}|${f.brand}`) || []) {
         if (c.item.id === item.id) continue;
-        const sim = similarity(f, c.f);
+        if (item.excluded?.includes(c.item.id)) continue; // « pas le même produit »
+        let sim = similarity(f, c.f);
+        const visual = item.vector && c.item.vector ? Vision.cosine(item.vector, c.item.vector) : null;
+        if (visual !== null) {
+          if (visual >= s.visualMatch && compatible(f, c.f)) sim = Math.max(sim, 0.35);
+          else if (visual < s.visualMin && !f.models) continue;
+        }
         if (sim < 0.25) continue;
         const dup = `${norm(c.item.title)}|${c.item.price}|${norm(c.item.size)}|${!!c.item.sold}`;
         if (seen.has(dup)) continue; // republications
@@ -299,11 +312,16 @@
         comps.push({
           value: c.item.price / conditionFactor(c.item.condition),
           weight: sim * sim * sameSize * stale * Math.pow(0.5, c.age / 21),
-          sold: !!c.item.sold,
+          sold: !!c.item.sold, ref: c.item, visual,
         });
+        // La ressemblance des photos pèse sur la médiane (×0,5 à ×2).
+        if (visual !== null) comps[comps.length - 1].weight *= 0.5 + 1.5 * clamp((visual - s.visualMin) / (1 - s.visualMin));
       }
       if (comps.length) comps = trim(comps);
       count = comps.length;
+      photos = comps.filter((c) => c.visual !== null).length;
+      examples = [...comps].sort((a, b) => b.weight - a.weight).slice(0, 4)
+        .map(({ ref }) => ({ id: ref.id, url: ref.url, image: ref.image, price: ref.price, sold: !!ref.sold }));
       if (count < s.minComparables && !lookup) {
         return { verdict: "unknown", score: 0, comparables: count,
           reasons: [`${count}/${s.minComparables} annonces comparables`] };
@@ -361,6 +379,7 @@
       `Prix article maximal conseillé : ${maxOffer}`,
     ];
     if (item.previousPrice > item.price) reasons.push(`Prix en baisse : ${item.previousPrice} → ${item.price}`);
+    if (photos) reasons.push(`Photos comparées sur ${photos} annonces`);
     if (lookup) reasons.push(`eBay vendus « ${lookup.query} » : médiane ${lookup.median} sur ${lookup.n} ventes`);
     if (defects.length) reasons.push(`Défauts signalés : ${defects.join(", ")}`);
     if (extra.calibration && extra.calibration !== 1) reasons.push(`Calibré sur tes reventes : ×${extra.calibration}`);
@@ -371,7 +390,7 @@
       score: Math.round(score), market: round(market), profit: round(profit), roi: round(roi),
       low: low && round(low), high: high && round(high), maxOffer, sold,
       resale: round(resale), cost: round(cost), ebay: lookup ? lookup.n : 0,
-      confidence: round(confidence), comparables: count, reasons,
+      confidence: round(confidence), comparables: count, reasons, examples,
     };
   }
 

@@ -84,6 +84,28 @@
     if (bar.textContent !== text) bar.textContent = text;
   }
 
+  // Second passage : les photos affinent les notes, par lots de 8.
+  let comparing = false, waiting = null;
+  async function compare(ids) {
+    if (comparing) { waiting = ids; return; } // repris à la fin du lot en cours
+    comparing = true;
+    try {
+      for (let reply, i = 0; i < 20; i++) {
+        reply = await chrome.runtime.sendMessage({ type: "vision", ids });
+        if (!reply || reply.error) break;
+        for (const [id, r] of Object.entries(reply.results)) results.set(id, r);
+        for (const [id, { root }] of collect()) if (results.has(id)) paint(root, results.get(id));
+        if (!reply.remaining) break;
+      }
+    } catch (e) {
+      console.warn("[Deal Hunter]", e);
+    }
+    comparing = false;
+    const next = waiting;
+    waiting = null;
+    if (next) compare(next);
+  }
+
   async function scan() {
     if (document.querySelector('iframe[src*="captcha-delivery"]')) {
       chrome.runtime.sendMessage({ type: "blocked" }).catch(() => {});
@@ -101,6 +123,7 @@
         if (!reply || reply.error) throw new Error(reply?.error || "pas de réponse");
         for (const item of items) sent.set(item.id, signature(item));
         for (const [id, r] of Object.entries(reply)) results.set(id, r);
+        compare(items.filter((i) => !i.sold).map((i) => i.id));
       } catch (e) {
         console.warn("[Deal Hunter]", e);
       }

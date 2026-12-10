@@ -15,6 +15,11 @@ Extension Chrome / Edge / Brave qui repère les annonces Vinted sous-évaluées.
 4. Dans **Réglages → Mes cibles**, saisis les produits dont tu connais le prix de revente (`air max 90 = 55`) : ils sont évalués sans attendre de comparables.
 5. Facultatif : dans la fenêtre de l'extension, **+ Surveiller cette page** puis **▶ Surveiller** pour des alertes (bureau, Discord, Telegram). La surveillance ouvre brièvement un onglet en arrière-plan.
 
+## Comparaison des photos (version 4)
+**Réglages → Comparer les photos → Enregistrer** : le modèle DINOv2 (environ 25 Mo) est téléchargé une fois depuis Hugging Face, puis tourne sur ton ordinateur. Aucune photo n'est envoyée à un service d'analyse.
+Les photos ressemblantes pèsent plus dans la cote, et rattrapent les titres vagues. La fiche montre les annonces les plus proches : clique ✕ si ce n'est pas le même produit.
+La comparaison ralentit un peu l'affichage des notes, et ses seuils sont des valeurs de départ à ajuster.
+
 ## Les bons réflexes (version 3)
 - **Ouvre la fiche** avant d'acheter : un panneau lit la description (défauts, réplique, paiement hors Vinted) et le vendeur.
 - **Ventes eBay réelles** : le bouton du panneau ouvre les objets vendus ; la médiane est enregistrée et mélangée à la cote Vinted.
@@ -39,7 +44,7 @@ La surveillance automatique est la fonction la plus exposée ; elle est désacti
 Pas d'achat automatique, pas de contournement de protection.
 
 ## Données
-Tout reste dans ton navigateur. Rien n'est envoyé, sauf si tu configures Discord ou Telegram (alertes) ou l'analyse IA (titre, prix et photo envoyés à l'API Anthropic, facturée à l'usage). La clé API est stockée en clair dans le profil du navigateur.
+Tout reste dans ton navigateur. Si la comparaison photo est activée, le modèle est téléchargé depuis Hugging Face et les vignettes sont relues depuis les serveurs de Vinted. Rien d'autre n'est envoyé, sauf si tu configures Discord ou Telegram (alertes) ou l'analyse IA (titre, prix et photo envoyés à l'API Anthropic, facturée à l'usage). La clé API est stockée en clair dans le profil du navigateur.
 
 ## Tests
 `npm test`

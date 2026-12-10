@@ -66,6 +66,14 @@
       ...(result?.reasons || []).map((t) => el("div", { textContent: t })),
       ...[...inspection.critical.map((w) => `Signalé dans l'annonce : ${w}`), ...inspection.warnings]
         .map((t) => el("div", { className: "vdh-warn", textContent: `• ${t}` })),
+      ...(result?.examples?.length ? [el("div", { className: "vdh-same" }, ...result.examples.map((x) => el("figure", {},
+        el("a", { href: x.url, target: "_blank" }, el("img", { src: x.image })),
+        el("figcaption", { textContent: `${x.price}${x.sold ? " vendu" : ""}` }),
+        el("button", { textContent: "✕", title: "Ce n'est pas le même produit", onclick: async () => {
+          await chrome.runtime.sendMessage({ type: "reject", id: data.id, other: x.id });
+          done = "";
+          run();
+        } }))))] : []),
       el("button", { textContent: "Ventes eBay réelles", title: "Ouvre les objets vendus et les enregistre",
         onclick: () => window.open(r.ebay, "_blank", "noopener") }),
       el("button", { textContent: "Réévaluer", onclick: () => { done = ""; run(); } }));

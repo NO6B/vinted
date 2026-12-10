@@ -105,3 +105,27 @@ test("calibration et mesure de fiabilité", () => {
 test("la négation ne déborde pas sur la proposition suivante", () => {
   assert.deepStrictEqual(E.inspect({ description: "Jamais porté, petite tache. Il ne manque rien, easy to use." }).defects, ["tache"]);
 });
+
+const V = require("../extension/lib/vision.js");
+const vec = (...v) => V.pack(v);
+test("empreintes visuelles", () => {
+  assert.ok(V.cosine(vec(1, 2, -3), vec(2, 4, -6)) > 0.99);
+  assert.ok(Math.abs(V.cosine(vec(1, 0), vec(0, 1))) < 0.01);
+});
+test("les photos écartent un autre produit et rattrapent un titre vague", () => {
+  const cheap = market.map((m) => ({ ...m, price: 10, id: `c${m.id}`, vector: vec(0, 1, 0) }));
+  const same = market.map((m) => ({ ...m, vector: vec(1, 0, 0) }));
+  const r = run(mk(99, "Veste coupe vent", 12, { vector: vec(1, 0, 0) }), [...cheap, ...same]);
+  assert.ok(r.market > 35 && r.verdict === "deal" && r.examples.length === 4, JSON.stringify(r));
+  const vague = run(mk(99, "Super article", 12, { vector: vec(1, 0, 0) }), same);
+  assert.strictEqual(vague.verdict, "deal");
+  assert.strictEqual(run(mk(99, "Super article", 12), same).verdict, "unknown");
+});
+test("une photo ressemblante ne contourne pas les règles de modèle", () => {
+  const db = market.map((m) => ({ ...m, title: "iPhone 14", vector: vec(1, 0) }));
+  assert.strictEqual(run(mk(99, "iPhone 13", 12, { vector: vec(1, 0) }), db).verdict, "unknown");
+});
+test("« pas le même produit » retire le comparable", () => {
+  const r = run(mk(99, "Veste coupe vent", 12, { excluded: market.slice(0, 12).map((m) => m.id) }));
+  assert.strictEqual(r.verdict, "unknown");
+});

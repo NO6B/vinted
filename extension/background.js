@@ -1,10 +1,62 @@
-importScripts("lib/engine.js");
+importScripts("lib/vision.js", "lib/engine.js");
 const { DEFAULTS, evaluate, buildIndex, searchQuery, summarizeSold, inspect, calibration } = globalThis.VDHEngine;
 const MAX_ITEMS = 8000, MAX_AGE = 45 * 864e5, MIN_INTERVAL = 3;
 
 const get = (defaults) => chrome.storage.local.get(defaults);
 const set = (values) => chrome.storage.local.set(values);
 const settings = async () => ({ ...DEFAULTS, ...(await get({ settings: {} })).settings });
+
+// ---- Comparaison des photos ----
+const withVectors = (items, vectors) => items.map((i) => (vectors[i.id] ? { ...i, vector: vectors[i.id] } : i));
+const slim = ({ examples, ...rest }) => rest;
+
+async function offscreen(images) {
+  if (!(await chrome.offscreen.hasDocument())) {
+    await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["WORKERS"], justification: "Comparer les photos avec un modèle local" })
+      .catch((e) => { if (!/single offscreen/i.test(e.message)) throw e; });
+  }
+  return chrome.runtime.sendMessage({ target: "offscreen", images });
+}
+
+// Calcule les empreintes manquantes (par petits lots) et les enregistre.
+async function embed(ids, limit) {
+  const { db, vectors } = await get({ db: {}, vectors: {} });
+  const missing = ids.filter((id) => db[id]?.image && vectors[id] === undefined);
+  if (!missing.length) return { remaining: 0 };
+  const reply = await offscreen(missing.slice(0, limit).map((id) => ({ id, url: db[id].image })));
+  if (!reply?.vectors) return { remaining: 0, error: reply?.error || "Modèle de vision indisponible" };
+  const kept = Object.entries({ ...vectors, ...reply.vectors }).filter(([id]) => db[id]);
+  await set({ vectors: Object.fromEntries(kept) });
+  return { remaining: Math.max(0, missing.length - limit) };
+}
+
+async function vision(ids) {
+  const s = await settings();
+  if (!s.visionEnabled) return { results: {}, remaining: 0 };
+  const { remaining, error } = await embed(ids, 8);
+  if (error) return { error };
+  const { db, vectors, lookups, journal, deals, ignored } = await get({ db: {}, vectors: {}, lookups: {}, journal: {}, deals: {}, ignored: [] });
+  const index = buildIndex(withVectors(Object.values(db), vectors), s);
+  const results = {};
+  for (const item of withVectors(ids.map((id) => db[id]).filter((i) => i && !i.sold), vectors)) {
+    const r = slim(evaluate(item, index, s, { lookups, calibration: calibration(journal) }));
+    results[item.id] = r;
+    // La photo peut confirmer ou invalider une affaire repérée sur le titre seul.
+    if (!ignored.includes(item.id) && (r.verdict === "deal" || r.verdict === "suspect")) {
+      const { vector, ...plain } = item;
+      deals[item.id] = { ...plain, ...r, foundAt: deals[item.id]?.foundAt || Date.now() };
+    } else delete deals[item.id];
+  }
+  await set({ deals });
+  return { results, remaining };
+}
+
+async function reject(id, other) {
+  const { db } = await get({ db: {} });
+  if (db[id]) db[id].excluded = [...new Set([...(db[id].excluded || []), other])].slice(-200);
+  await set({ db });
+  return {};
+}
 
 // File d'attente : évite que deux onglets écrasent mutuellement la base.
 let queue = Promise.resolve();
@@ -24,14 +76,21 @@ async function observe(items, tabId) {
 
   let list = Object.values(db).filter((i) => now - i.seenAt < MAX_AGE);
   list = list.sort((a, b) => b.seenAt - a.seenAt).slice(0, MAX_ITEMS);
-  const index = buildIndex(list, s, now);
+  const { scanning } = await chrome.storage.session.get("scanning");
+  const fromWatch = scanning && scanning.tabId === tabId;
+  if (s.visionEnabled && fromWatch) {
+    await set({ db: Object.fromEntries(list.map((i) => [i.id, i])) });
+    await embed(items.map((i) => i.id), 24).catch((e) => console.warn("vision", e.message));
+  }
+  const { vectors } = await get({ vectors: {} });
+  const index = buildIndex(withVectors(list, vectors), s, now);
 
   const reply = {}, found = [];
   const { lookups, journal } = await get({ lookups: {}, journal: {} });
   const extra = { lookups, calibration: calibration(journal) };
   for (const item of items) {
     const r = item.sold ? { verdict: "sold", score: 0, reasons: ["Vente enregistrée pour la cote"] }
-      : evaluate(item, index, s, extra);
+      : slim(evaluate(withVectors([item], vectors)[0], index, s, extra));
     reply[item.id] = r;
     if ((r.verdict === "deal" || r.verdict === "suspect") && !ignored.includes(item.id)) {
       deals[item.id] = { ...item, ...r, foundAt: deals[item.id]?.foundAt || now };
@@ -42,8 +101,6 @@ async function observe(items, tabId) {
     .sort((a, b) => b.score - a.score).slice(0, 100);
 
   // Alertes uniquement pour la surveillance : en navigation, les badges suffisent.
-  const { scanning } = await chrome.storage.session.get("scanning");
-  const fromWatch = scanning && scanning.tabId === tabId;
   const alerts = fromWatch ? found.filter((d) => d.verdict === "deal" && d.score >= s.minAlertScore).sort((a, b) => b.score - a.score).slice(0, 3) : [];
   for (const d of alerts) notified.push(d.id);
 
@@ -176,9 +233,19 @@ async function page(data) {
     firstSeen: old?.firstSeen || now, seenAt: now });
   if (!item.price || !item.currency) return { inspection: found, result: null };
   db[item.id] = item;
-  const result = evaluate(item, buildIndex(Object.values(db), s, now), s, { lookups, calibration: calibration(journal) });
+  let visionError = "";
+  if (s.visionEnabled) {
+    await set({ db });
+    // L'annonce et ses plus proches voisines de même marque d'abord.
+    const near = Object.values(db).filter((i) => i.brand === item.brand && i.id !== item.id).slice(-15).map((i) => i.id);
+    visionError = (await embed([item.id, ...near], 16).catch((e) => ({ error: e.message }))).error || "";
+  }
+  const { vectors } = await get({ vectors: {} });
+  const result = evaluate(withVectors([item], vectors)[0], buildIndex(withVectors(Object.values(db), vectors), s, now), s,
+    { lookups, calibration: calibration(journal) });
+  if (visionError) found.warnings.push(`Comparaison photo : ${visionError}`);
   if (!item.sold && !ignored.includes(item.id) && (result.verdict === "deal" || result.verdict === "suspect")) {
-    deals[item.id] = { ...item, ...result, foundAt: deals[item.id]?.foundAt || now };
+    deals[item.id] = { ...item, ...slim(result), foundAt: deals[item.id]?.foundAt || now };
   } else delete deals[item.id];
   await set({ db, deals });
   const host = new URL(item.url).hostname.replace("www.vinted.", "");
@@ -220,6 +287,10 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     await set({ deals, ignored: [...ignored, msg.id].slice(-1000) });
     return {};
   }));
+  if (msg.target === "offscreen") return; // traité par la page invisible
+  if (msg.type === "vision") return done(locked(() => vision(msg.ids)));
+  if (msg.type === "reject") return done(locked(() => reject(msg.id, msg.other)));
+  if (msg.type === "loadModel") return done(offscreen([]));
   if (msg.type === "page") return done(locked(() => page(msg.data)));
   if (msg.type === "ebay") return done(locked(() => ebay(msg.query, msg.rows)));
   if (msg.type === "buy") return done(locked(() => buy(msg.id)));

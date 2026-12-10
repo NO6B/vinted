@@ -11,7 +11,8 @@ const KEYS = { db: {}, deals: {}, journal: {}, lookups: {}, settings: {}, search
 
 async function render() {
   const data = await chrome.storage.local.get(KEYS);
-  const items = Object.values(data.db);
+  const { vectors } = await chrome.storage.local.get({ vectors: {} });
+  const items = Object.values(data.db).map((i) => (vectors[i.id] ? { ...i, vector: vectors[i.id] } : i));
   const sales = Object.values(data.journal).filter((j) => j.soldFor > 0);
   const profit = sales.reduce((n, j) => n + j.soldFor - j.cost, 0);
   const test = VDHEngine.backtest(items, data.settings);

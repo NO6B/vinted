@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Vinted Deal Hunter",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Repère les annonces Vinted sous-évaluées : cote du marché, marge nette, score et alertes.",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "alarms",
-    "notifications"
+    "notifications",
+    "offscreen"
   ],
   "host_permissions": [
     "https://www.vinted.fr/*",
@@ -30,7 +31,11 @@
     "https://www.ebay.it/*",
     "https://www.ebay.es/*",
     "https://www.ebay.co.uk/*",
-    "https://www.ebay.com/*"
+    "https://www.ebay.com/*",
+    "https://*.vinted.net/*",
+    "https://huggingface.co/*",
+    "https://*.huggingface.co/*",
+    "https://*.hf.co/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -89,5 +94,8 @@
     "16": "icons/16.png",
     "48": "icons/48.png",
     "128": "icons/128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   }
 }

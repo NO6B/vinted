@@ -1,0 +1,4 @@
+ONNX Runtime Web 1.31.1 (https://github.com/microsoft/onnxruntime), licence MIT, Copyright (c) Microsoft Corporation.
+Fichiers copiés sans modification depuis le paquet npm onnxruntime-web.
+
+Modèle téléchargé à la demande : DINOv2 small (Meta, Apache 2.0), conversion ONNX Xenova/dinov2-small.
