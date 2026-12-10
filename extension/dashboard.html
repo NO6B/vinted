@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Deal Hunter · Tableau de bord</title><link rel="stylesheet" href="ui.css">
+<body>
+<h1>Tableau de bord</h1>
+<div id="stats"></div>
+<h2>Affaires</h2>
+<div class="row"><input id="filter" placeholder="Filtrer par mot ou marque"><input id="min" type="number" placeholder="Score minimal"></div>
+<table id="deals"></table>
+<h2>Journal d'achats et reventes</h2><table id="journal"></table>
+<h2>Cotes eBay enregistrées</h2><table id="lookups"></table>
+<h2>Sauvegarde</h2>
+<div class="row"><button id="export">Exporter</button><button id="import">Importer</button><input id="file" type="file" accept="application/json" hidden></div>
+<div id="status" class="muted"></div>
+<script src="lib/vision.js"></script><script src="lib/engine.js"></script><script src="dashboard.js"></script>

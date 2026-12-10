@@ -1,7 +1,25 @@
+/* Thème bleu vif et blanc, bords arrondis. */
 .vdh-card { position: relative; }
-.vdh-badge { position: absolute; top: 8px; left: 8px; z-index: 20; padding: 3px 8px; border-radius: 999px;
-  font: 600 12px/1.4 system-ui, sans-serif; color: #fff; background: rgba(40,40,40,.75); cursor: help; }
-.vdh-deal { background: #0a7d38; box-shadow: 0 0 0 2px #fff; font-size: 14px; }
-.vdh-suspect { background: #a65b00; }
-.vdh-rejected { background: #9b1c1c; }
-.vdh-unknown { opacity: .6; }
+.vdh-hidden { display: none !important; }
+.vdh-badge { position: absolute; top: 8px; left: 8px; z-index: 20; padding: 3px 10px; border: 2px solid #0057ff; border-radius: 999px;
+  font: 700 12px/1.4 system-ui, sans-serif; color: #0057ff; background: #fff; cursor: help; }
+.vdh-deal { color: #fff; background: #0057ff; border-color: #fff; box-shadow: 0 3px 12px rgba(0,87,255,.55); font-size: 14px; }
+.vdh-suspect { color: #fff; background: #c25e00; border-color: #fff; }
+.vdh-rejected { color: #fff; background: #c0182b; border-color: #fff; }
+.vdh-unknown { opacity: .75; }
+.vdh-bar { position: fixed; right: 18px; bottom: 18px; z-index: 2147483000; padding: 12px 20px; border: 3px solid #fff; border-radius: 999px;
+  background: #0057ff; color: #fff; font: 700 13px system-ui, sans-serif; cursor: pointer; box-shadow: 0 6px 20px rgba(0,87,255,.45); }
+.vdh-panel { position: fixed; right: 18px; bottom: 18px; z-index: 2147483000; width: 340px; max-height: 75vh; overflow: auto;
+  box-sizing: border-box; padding: 16px; border: 3px solid #0057ff; border-radius: 22px; background: #fff; color: #0b1a3a;
+  font: 13px/1.5 system-ui, sans-serif; box-shadow: 0 10px 32px rgba(0,87,255,.3); text-align: left; }
+.vdh-panel strong { display: block; margin-bottom: 8px; padding: 8px 14px; font-size: 15px; color: #fff; background: #0057ff; border-radius: 14px; }
+.vdh-panel button { margin: 8px 6px 0 0; padding: 6px 12px; font: 600 12px system-ui, sans-serif; color: #0057ff; background: #fff;
+  border: 2px solid #0057ff; border-radius: 999px; cursor: pointer; }
+.vdh-panel button:hover { color: #fff; background: #0057ff; }
+.vdh-panel details { margin-top: 8px; padding: 6px 12px; background: #eaf1ff; border-radius: 14px; }
+.vdh-panel summary { cursor: pointer; font-weight: 700; color: #0057ff; } .vdh-panel ul { margin: 6px 0; padding-left: 18px; list-style: disc; }
+.vdh-panel .vdh-warn { color: #c0182b; }
+.vdh-panel .vdh-ai { white-space: pre-wrap; background: #eaf1ff; padding: 10px; margin-top: 8px; border-radius: 14px; }
+.vdh-same { display: flex; gap: 6px; margin-top: 10px; } .vdh-same figure { margin: 0; width: 70px; text-align: center; }
+.vdh-same img { width: 70px; height: 86px; object-fit: cover; border: 2px solid #cfdeff; border-radius: 12px; }
+.vdh-same button { margin: 2px 0 0; padding: 0 9px; }
