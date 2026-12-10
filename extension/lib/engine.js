@@ -14,6 +14,7 @@
     shipping: 3,         // port payé à l'achat (estimation)
     resellCosts: 0,      // emballage, nettoyage...
     excludeWords: "",
+    ignoredBrands: "shein, primark, kiabi, in extenso, gemo", // revente rarement rentable
     references: "",      // une ligne par cible : "air max 90 = 55"
     minAlertScore: 55,
     pauseHours: "",      // ex. "23-8" : pas de surveillance la nuit
@@ -39,14 +40,23 @@
   const LUXURY = new Set(["gucci", "louis vuitton", "prada", "chanel", "dior", "balenciaga", "moncler", "canada goose",
     "hermes", "rolex", "saint laurent", "off white", "stone island", "jordan", "supreme", "ralph lauren"]);
 
+  // L'ordre compte : les expressions les plus précises d'abord.
   const TYPES = [
-    "veste jacket blouson jacke giacca chaqueta", "manteau coat parka mantel", "doudoune puffer",
-    "pull sweater sweat hoodie sweatshirt pullover", "tshirt tee maillot jersey", "chemise shirt hemd",
-    "jean jeans", "pantalon pants jogging trousers hose", "short shorts", "robe dress kleid", "jupe skirt",
-    "basket baskets sneakers chaussures shoes schuhe", "bottes bottines boots", "sac bag sacoche tasche",
+    "doudoune puffer", "manteau coat parka mantel trench caban", "veste jacket blouson jacke giacca chaqueta bomber windbreaker",
+    "gilet vest cardigan", "hoodie sweat sweatshirt", "pull pullover sweater jumper", "polo", "maillot jersey",
+    "tshirt tee debardeur", "chemise shirt hemd surchemise blouse", "jean jeans", "jogging survetement joggers",
+    "pantalon pants trousers hose chino cargo", "short shorts bermuda", "robe dress kleid", "jupe skirt",
+    "ensemble tracksuit", "basket baskets sneakers chaussures shoes schuhe", "bottes bottines boots", "sac bag sacoche tasche",
     "casquette cap bonnet", "montre watch", "ceinture belt", "lunettes sunglasses", "portefeuille wallet",
     "echarpe foulard scarf",
   ].map((g) => g.split(" "));
+
+  // Matières qui changent fortement le prix : elles doivent correspondre.
+  const MATERIALS = [
+    ["simili", /\b(simili|faux cuir|faux leather|synthetique cuir)\b/], ["cuir", /\b(cuir|leather|leder)\b/],
+    ["daim", /\b(daim|suede)\b/], ["cachemire", /\b(cachemire|cashmere)\b/], ["soie", /\b(soie|silk)\b/],
+    ["goretex", /\b(gore tex|goretex)\b/],
+  ];
 
   const RISK = [
     "replica", "replique", "contrefacon", "fake", "dupe", "inspire", "inspiration", "non authentique",
@@ -73,7 +83,8 @@
   const alias = (s) => ALIASES.reduce((out, [re, to]) => out.replace(re, to), String(s || "").toLowerCase());
   const BRANDS = ["nike", "adidas", "jordan", "new balance", "the north face", "carhartt", "levis", "ralph lauren",
     "lacoste", "stone island", "moncler", "apple", "samsung", "sony", "nintendo", "lego", "zara", "asics", "salomon",
-    "patagonia", "arc teryx", "gucci", "louis vuitton", "prada", "dior", "chanel"];
+    "patagonia", "arc teryx", "stussy", "dickies", "champion", "fred perry", "burberry", "tommy hilfiger", "barbour",
+    "sandro", "maje", "diesel", "corteiz", "napapijri", "columbia", "gucci", "louis vuitton", "prada", "dior", "chanel"];
 
   // Retire du titre les nombres qui ne sont pas des références produit.
   const clean = (title) => alias(title)
@@ -100,12 +111,13 @@
     const all = norm(`${item.title} ${item.size}`);
     const kids = /\b(enfant|bebe|kids|junior|garcon|\d+ ans|\d+ mois|\d+ years)\b/.test(all);
     const lot = /\b(lot|bundle|pack)\b/.test(all);
-    return { brand, tokens, models, variants, accessory, type, kids, lot };
+    const material = (MATERIALS.find(([, re]) => re.test(all)) || [""])[0];
+    return { brand, tokens, models, variants, accessory, type, kids, lot, material };
   }
 
   // Règles strictes : aucune ressemblance de photo ne les contourne.
   const compatible = (a, b) => a.brand === b.brand && a.kids === b.kids && a.lot === b.lot
-    && a.models === b.models && a.variants === b.variants && a.accessory === b.accessory
+    && a.models === b.models && a.variants === b.variants && a.accessory === b.accessory && a.material === b.material
     && (a.type === -1 || b.type === -1 || a.type === b.type);
 
   function similarity(a, b) {
@@ -229,7 +241,7 @@
 
   const DEFECTS = ["tache", "taches", "tachee", "trou", "trous", "troue", "dechire", "dechirure", "accroc", "bouloche",
     "bouloches", "rayure", "rayures", "raye", "fissure", "fele", "decolore", "jauni", "abime", "abimee", "usure",
-    "usee", "manque", "manquant", "repare", "odeur", "stain", "stains", "hole", "scratch", "scratches", "damaged", "flaw"];
+    "usee", "retreci", "decousu", "decousue", "aureole", "aureoles", "pilling", "manque", "manquant", "repare", "odeur", "stain", "stains", "hole", "scratch", "scratches", "damaged", "flaw"];
   const SCAM = ["paypal", "virement", "whatsapp", "western union", "hors vinted", "en dehors de vinted",
     "telegram", "snapchat", "mandat", "paiement direct"];
   const NEGATIONS = new Set(["aucun", "aucune", "pas", "sans", "ni", "no", "not", "without", "jamais", "zero"]);
@@ -274,12 +286,32 @@
     return ratios.length < 5 ? 1 : round(Math.max(0.6, Math.min(1.2, quantile(ratios, 0.5))));
   }
 
+  const CHECKS = {
+    default: ["Étiquettes (marque, taille, composition)", "Taches au col, aux poignets et aux aisselles", "Mesures à plat"],
+    jacket: ["Fermeture éclair et boutons-pression", "Étiquettes intérieures et logo cousu", "Taches au col et aux poignets", "Doublure"],
+    knit: ["Bouloches, trous de mites, mailles tirées", "Composition sur l'étiquette", "Col et poignets non détendus", "Mesures à plat"],
+    denim: ["Usure à l'entrejambe", "Ourlet raccourci ou non", "Tour de taille et longueur mesurés", "Étiquette et rivets"],
+    shoes: ["Usure des semelles et talons", "Intérieur et étiquette de taille", "Coutures et colle", "Odeur"],
+  };
+  // Points à contrôler avant d'acheter, selon le vêtement.
+  function checklist(item) {
+    const words = TYPES[features(item).type] || [];
+    const kind = ["doudoune", "manteau", "veste"].includes(words[0]) ? "jacket"
+      : ["gilet", "hoodie", "pull"].includes(words[0]) ? "knit"
+      : ["jean", "pantalon", "jogging"].includes(words[0]) ? "denim"
+      : ["basket", "bottes"].includes(words[0]) ? "shoes" : "default";
+    return CHECKS[kind];
+  }
+
   function evaluate(item, index, userSettings = {}, extra = {}) {
     const s = { ...DEFAULTS, ...userSettings };
     const risks = [...new Set([...riskWords(item.title, s.excludeWords), ...(item.critical || [])])];
     if (risks.length) return { verdict: "rejected", score: 0, reasons: [`Mots à risque : ${risks.join(", ")}`] };
 
     const f = features(item);
+    if (String(s.ignoredBrands).split(",").map(norm).filter(Boolean).includes(f.brand)) {
+      return { verdict: "rejected", score: 0, reasons: [`Marque ignorée : ${item.brand}`] };
+    }
     const factor = conditionFactor(item.condition);
     const target = reference(item, f, s.references);
     let market, resale, confidence, count = 0, sold = 0, low = null, high = null, examples = [], photos = 0;
@@ -394,7 +426,7 @@
     };
   }
 
-  const api = { DEFAULTS, evaluate, searchQuery, summarizeSold, inspect, backtest, calibration, buildIndex, features, similarity, conditionFactor, norm };
+  const api = { DEFAULTS, evaluate, checklist, searchQuery, summarizeSold, inspect, backtest, calibration, buildIndex, features, similarity, conditionFactor, norm };
   root.VDHEngine = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

@@ -1,5 +1,5 @@
 importScripts("lib/vision.js", "lib/engine.js");
-const { DEFAULTS, evaluate, buildIndex, searchQuery, summarizeSold, inspect, calibration } = globalThis.VDHEngine;
+const { DEFAULTS, evaluate, checklist, buildIndex, searchQuery, summarizeSold, inspect, calibration } = globalThis.VDHEngine;
 const MAX_ITEMS = 8000, MAX_AGE = 45 * 864e5, MIN_INTERVAL = 3;
 
 const get = (defaults) => chrome.storage.local.get(defaults);
@@ -251,7 +251,7 @@ async function page(data) {
   const host = new URL(item.url).hostname.replace("www.vinted.", "");
   const query = searchQuery(item);
   return {
-    result, inspection: found, sold: item.sold, query, bought: !!journal[item.id],
+    result, inspection: found, checks: checklist(item), sold: item.sold, query, bought: !!journal[item.id],
     ebay: `https://www.${EBAY[host] || "ebay.fr"}/sch/i.html?_nkw=${encodeURIComponent(query)}&LH_Sold=1&LH_Complete=1&_ipg=120`,
   };
 }

@@ -129,3 +129,12 @@ test("« pas le même produit » retire le comparable", () => {
   const r = run(mk(99, "Veste coupe vent", 12, { excluded: market.slice(0, 12).map((m) => m.id) }));
   assert.strictEqual(r.verdict, "unknown");
 });
+
+test("vêtements : types, matières, marques ignorées, points à vérifier", () => {
+  const f = (t) => E.features(mk(1, t, 1));
+  assert.strictEqual(E.similarity(f("Pull gris"), f("Sweat gris")), 0);
+  assert.strictEqual(E.similarity(f("Veste cuir"), f("Veste simili cuir")), 0);
+  assert.strictEqual(E.similarity(f("Veste cuir"), f("Veste")), 0);
+  assert.strictEqual(run(mk(99, "Veste", 2, { brand: "Shein" })).verdict, "rejected");
+  assert.ok(E.checklist(mk(1, "Jean droit", 1))[0].includes("entrejambe"));
+});

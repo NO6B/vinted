@@ -15,6 +15,10 @@ Extension Chrome / Edge / Brave qui repère les annonces Vinted sous-évaluées.
 4. Dans **Réglages → Mes cibles**, saisis les produits dont tu connais le prix de revente (`air max 90 = 55`) : ils sont évalués sans attendre de comparables.
 5. Facultatif : dans la fenêtre de l'extension, **+ Surveiller cette page** puis **▶ Surveiller** pour des alertes (bureau, Discord, Telegram). La surveillance ouvre brièvement un onglet en arrière-plan.
 
+## Réglé pour les vêtements
+Types distingués (hoodie, pull, polo, maillot, jean, jogging…), matières à ne pas mélanger (cuir, simili, daim, cachemire, soie, Gore-Tex),
+défauts propres au textile, marques à ignorer (modifiable) et liste de points à vérifier sur chaque fiche.
+
 ## Comparaison des photos (version 4)
 **Réglages → Comparer les photos → Enregistrer** : le modèle DINOv2 (environ 25 Mo) est téléchargé une fois depuis Hugging Face, puis tourne sur ton ordinateur. Aucune photo n'est envoyée à un service d'analyse.
 Les photos ressemblantes pèsent plus dans la cote, et rattrapent les titres vagues. La fiche montre les annonces les plus proches : clique ✕ si ce n'est pas le même produit.

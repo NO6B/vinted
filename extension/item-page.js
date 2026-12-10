@@ -61,7 +61,7 @@
       : `Pas une affaire (${result.score}/100)`;
     const output = el("div", { className: "vdh-ai", hidden: true });
     panel = el("div", { className: "vdh-panel" },
-      el("button", { textContent: "✕", style: "float:right;margin:0", onclick: () => panel.remove() }),
+      el("button", { textContent: "✕", style: "float:right;margin:6px 6px 0 8px;background:#fff", onclick: () => panel.remove() }),
       el("strong", { textContent: heading }),
       ...(result?.reasons || []).map((t) => el("div", { textContent: t })),
       ...[...inspection.critical.map((w) => `Signalé dans l'annonce : ${w}`), ...inspection.warnings]
@@ -74,6 +74,8 @@
           done = "";
           run();
         } }))))] : []),
+      el("details", {}, el("summary", { textContent: "À vérifier avant d'acheter" }),
+        el("ul", {}, ...r.checks.map((t) => el("li", { textContent: t })))),
       el("button", { textContent: "Ventes eBay réelles", title: "Ouvre les objets vendus et les enregistre",
         onclick: () => window.open(r.ebay, "_blank", "noopener") }),
       el("button", { textContent: "Réévaluer", onclick: () => { done = ""; run(); } }));
