@@ -1,0 +1,7 @@
+.vdh-card { position: relative; }
+.vdh-badge { position: absolute; top: 8px; left: 8px; z-index: 20; padding: 3px 8px; border-radius: 999px;
+  font: 600 12px/1.4 system-ui, sans-serif; color: #fff; background: rgba(40,40,40,.75); cursor: help; }
+.vdh-deal { background: #0a7d38; box-shadow: 0 0 0 2px #fff; font-size: 14px; }
+.vdh-suspect { background: #a65b00; }
+.vdh-rejected { background: #9b1c1c; }
+.vdh-unknown { opacity: .6; }
