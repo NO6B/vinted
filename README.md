@@ -15,7 +15,7 @@ Chaque article évalué affiche **Revends ≈** (prix de vente visé), **rapide*
 Seules les grandes marques de la liste (Nike, Adidas, Jordan, The North Face, Carhartt…) sont affichées et notées. Zara et les autres sont laissées de côté. Liste modifiable dans **Réglages → Seulement ces marques**.
 
 ## Sans ouvrir Vinted
-Rien à saisir : 12 recherches de grandes marques sont créées au premier lancement (modifiables). **À chaque ouverture**, l'extension les actualise toute seule dans un onglet en arrière-plan (6 recherches au plus, pas plus d'une fois toutes les 3 minutes chacune). C'est un accès automatisé à Vinted : le risque pour le compte décrit plus bas s'applique.
+Rien à saisir : une centaine de recherches (marque × vêtement, en version « cote » tous prix et « chasse » à petit prix) sont créées automatiquement. Celles qui trouvent des affaires passent plus souvent. **À chaque ouverture**, l'extension en actualise toute seule dans un onglet en arrière-plan (12 au plus par ouverture, 60 pages par heure, pas plus d'une fois toutes les 3 minutes chacune). C'est un accès automatisé à Vinted : le risque pour le compte décrit plus bas s'applique.
 
 ## Utilisation
 L'onglet **Articles vus** de l'extension liste en direct les annonces lues. **Ouvrir à côté** l'affiche dans le panneau latéral, qui reste ouvert pendant que tu navigues.

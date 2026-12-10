@@ -120,7 +120,7 @@
       // On réévalue toute la page : les nouvelles annonces améliorent la cote des anciennes.
       const items = [...cards.values()].map((c) => c.item);
       try {
-        const reply = await chrome.runtime.sendMessage({ type: "observe", items });
+        const reply = await chrome.runtime.sendMessage({ type: "observe", items, capped: /[?&]price_(to|from)=/.test(location.search) });
         if (!reply || reply.error) throw new Error(reply?.error || "pas de réponse");
         for (const item of items) sent.set(item.id, signature(item));
         for (const [id, r] of Object.entries(reply)) results.set(id, r);

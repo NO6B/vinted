@@ -50,7 +50,7 @@
     "doudoune puffer", "manteau coat parka mantel trench caban", "veste jacket blouson jacke giacca chaqueta bomber windbreaker",
     "gilet vest cardigan", "hoodie sweat sweatshirt", "pull pullover sweater jumper", "polo", "maillot jersey",
     "tshirt tee debardeur", "chemise shirt hemd surchemise blouse", "jean jeans", "jogging survetement joggers",
-    "pantalon pants trousers hose chino cargo", "short shorts bermuda", "robe dress kleid", "jupe skirt",
+    "pantalon pants trousers hose chino cargo", "short shorts bermuda", "robe dress kleid", "jupe skirt", "polaire fleece",
     "ensemble tracksuit", "basket baskets sneakers chaussures shoes schuhe", "bottes bottines boots", "sac bag sacoche tasche",
     "casquette cap bonnet", "montre watch", "ceinture belt", "lunettes sunglasses", "portefeuille wallet",
     "echarpe foulard scarf",
@@ -101,7 +101,19 @@
     .replace(/(\d+)\s?(?:go|gb)\b/g, "$1go")
     .replace(/\bt[ -]shirt\b/g, "tshirt");
 
+  // Mémorisé : la même annonce est analysée des milliers de fois.
+  const memo = new Map();
   function features(item) {
+    const key = `${item.title}\u0000${item.brand}\u0000${item.size}`;
+    let f = memo.get(key);
+    if (!f) {
+      if (memo.size > 40000) memo.clear();
+      memo.set(key, (f = analyse(item)));
+    }
+    return f;
+  }
+
+  function analyse(item) {
     // Marque absente : on la cherche dans le titre.
     const brand = norm(item.brand) || BRANDS.find((b) => ` ${norm(clean(item.title))} `.includes(` ${b} `)) || "";
     const brandWords = new Set(brand.split(" "));
@@ -189,6 +201,8 @@
   function buildIndex(database, settings = {}, now = Date.now()) {
     const index = new Map();
     for (const item of database) {
+      // Une recherche à prix plafonné ne montre que le bas du marché : elle fausserait la cote.
+      if (item.capped && !item.sold) continue;
       if (riskWords(item.title, settings.excludeWords).length) continue;
       const f = features(item), key = `${item.currency}|${f.brand}`;
       if (!index.has(key)) index.set(key, []);

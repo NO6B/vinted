@@ -8,7 +8,7 @@ const el = (tag, props = {}, ...children) => {
 async function render() {
   const { searches, watching, deals, db, feed } = await chrome.storage.local.get({ searches: [], watching: false, deals: {}, db: {}, feed: {} });
   $("toggle").textContent = watching ? "⏸ Pause" : "▶ Surveiller";
-  $("status").textContent = `${Object.keys(db).length} annonces en mémoire · surveillance ${watching ? "active" : "arrêtée"}`;
+  $("status").textContent = `${Object.keys(db).length} annonces en mémoire · ${searches.filter((q) => q.lastAt).length}/${searches.length} recherches explorées · surveillance ${watching ? "active" : "arrêtée"}`;
 
   $("searches").replaceChildren(...(searches.length ? searches.map((q, i) => el("div", { className: "row" },
     el("span", { textContent: q.name, title: q.url }),
@@ -96,7 +96,13 @@ function renderList(deals, feed) {
   const word = $("filter").value.trim().toLowerCase();
   const match = (d) => `${d.brand} ${d.title} ${d.size}`.toLowerCase().includes(word);
   const all = Object.values(feed).sort((a, b) => b.at - a.at);
-  const good = Object.values(deals).sort((a, b) => b.score - a.score);
+  const order = {
+    gain: (a, b) => b.profit * b.confidence - a.profit * a.confidence, // gain pondéré par la confiance
+    score: (a, b) => b.score - a.score,
+    recent: (a, b) => b.foundAt - a.foundAt,
+  }[$("sort").value];
+  const good = Object.values(deals).sort((a, b) => (a.verdict === "suspect") - (b.verdict === "suspect") || order(a, b));
+  $("sort").hidden = tab !== "deals";
   $("tab-feed").textContent = `Articles vus (${all.length})`;
   $("tab-deals").textContent = `Affaires (${good.length})`;
   for (const name of ["feed", "deals"]) $(`tab-${name}`).classList.toggle("active", tab === name);
@@ -108,6 +114,7 @@ function renderList(deals, feed) {
 
 for (const name of ["feed", "deals"]) $(`tab-${name}`).onclick = () => { tab = name; render(); };
 $("filter").oninput = () => render();
+$("sort").onchange = () => render();
 
 // Le panneau latéral reste ouvert pendant la navigation.
 const inPanel = location.search.includes("panel");

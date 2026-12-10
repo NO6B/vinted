@@ -153,3 +153,17 @@ test("seules les marques choisies sont évaluées", () => {
   assert.ok(w("Zara", { onlyBrands: "" }));
   assert.strictEqual(run(mk(99, "Veste coupe vent", 5, { brand: "Zara" })).verdict, "other");
 });
+
+const Plan = require("../extension/lib/plan.js");
+test("plan de chasse : combinaisons, rotation et priorité au rendement", () => {
+  const list = Plan.searches("www.vinted.fr");
+  assert.ok(list.length > 90 && new Set(list.map((q) => q.url)).size === list.length);
+  assert.ok(list[1].url.includes("price_to=") && !list[0].url.includes("price_to"));
+  const now = 1e9, q = (name, lastAt, hits = 0) => ({ name, lastAt, runs: 5, hits });
+  const picked = Plan.pick([q("vide", now - 9e6), q("rentable", now - 6e6, 14), q("neuve"), q("trop tôt", now - 1000, 50)], now, 3, 3);
+  assert.deepStrictEqual(picked.map((x) => x.name), ["neuve", "rentable", "vide"]);
+});
+test("les recherches à prix plafonné ne faussent pas la cote", () => {
+  const cheap = market.map((m) => ({ ...m, id: `p${m.id}`, price: 8, capped: true }));
+  assert.strictEqual(run(mk(99, "Veste coupe vent", 12), [...market, ...cheap]).market, run(mk(99, "Veste coupe vent", 12)).market);
+});

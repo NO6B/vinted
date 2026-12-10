@@ -42,3 +42,5 @@ details { margin-top: 12px; } summary { cursor: pointer; font-weight: 700; color
 .sell b { color: var(--blue); font-size: 14px; }
 #new { flex-wrap: nowrap; } #new input { margin: 0; } #new #query { flex: 1; min-width: 0; } #new #max { width: 90px; }
 #progress { font-weight: 600; color: var(--blue); }
+select { width: 100%; margin-bottom: 10px; padding: 7px 12px; font: 600 12px system-ui, sans-serif; color: var(--blue); background: #fff; border: 2px solid var(--line); border-radius: 999px; }
+#searches { max-height: 220px; overflow: auto; }

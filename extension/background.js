@@ -1,6 +1,7 @@
-importScripts("lib/vision.js", "lib/engine.js");
+importScripts("lib/vision.js", "lib/engine.js", "lib/plan.js");
 const { DEFAULTS, evaluate, wanted, checklist, buildIndex, searchQuery, summarizeSold, inspect, calibration } = globalThis.VDHEngine;
-const MAX_ITEMS = 8000, MAX_AGE = 45 * 864e5, MIN_INTERVAL = 3;
+const PER_OPEN = 12, PER_HOUR = 60;
+const MAX_ITEMS = 15000, MAX_AGE = 45 * 864e5, MIN_INTERVAL = 3;
 
 const get = (defaults) => chrome.storage.local.get(defaults);
 const set = (values) => chrome.storage.local.set(values);
@@ -19,7 +20,7 @@ async function record(items, results) {
       verdict: r.verdict, score: r.score, market: r.market, profit: r.profit, sell: r.sell,
       at: feed[id]?.at || now - i }; // garde l'ordre d'arrivée et celui de la page
   });
-  const latest = Object.values(feed).sort((a, b) => b.at - a.at).slice(0, 300);
+  const latest = Object.values(feed).sort((a, b) => b.at - a.at).slice(0, 600);
   await set({ feed: Object.fromEntries(latest.map((x) => [x.id, x])) });
 }
 
@@ -80,7 +81,7 @@ async function reject(id, other) {
 let queue = Promise.resolve();
 const locked = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
 
-async function observe(items, tabId) {
+async function observe(items, tabId, capped = false) {
   const s = await settings();
   const { db, deals, notified } = await get({ db: {}, deals: {}, notified: [] });
   const now = Date.now();
@@ -89,6 +90,7 @@ async function observe(items, tabId) {
     const old = db[item.id];
     const previousPrice = old && old.price > item.price ? old.price : old?.previousPrice;
     return (db[item.id] = { ...old, ...item, sold: item.sold || !!old?.sold, previousPrice,
+      capped: old ? !!old.capped && capped : capped,
       firstSeen: old?.firstSeen || old?.seenAt || now, seenAt: now });
   });
 
@@ -104,6 +106,7 @@ async function observe(items, tabId) {
   const index = buildIndex(withVectors(list, vectors), s, now);
 
   const reply = {}, found = [];
+  const known = new Set(Object.keys(deals));
   const { lookups, journal } = await get({ lookups: {}, journal: {} });
   const extra = { lookups, calibration: calibration(journal) };
   for (const item of items) {
@@ -116,7 +119,7 @@ async function observe(items, tabId) {
     } else delete deals[item.id];
   }
   const keptDeals = Object.values(deals).filter((d) => now - d.foundAt < 3 * 864e5)
-    .sort((a, b) => b.score - a.score).slice(0, 100);
+    .sort((a, b) => b.score - a.score).slice(0, 300);
 
   // Alertes uniquement pour la surveillance : en navigation, les badges suffisent.
   const alerts = fromWatch ? found.filter((d) => d.verdict === "deal" && d.score >= s.minAlertScore).sort((a, b) => b.score - a.score).slice(0, 3) : [];
@@ -131,6 +134,14 @@ async function observe(items, tabId) {
   for (const d of alerts) await alert(d, s);
   if (fromWatch && items.length) {
     await chrome.storage.session.set({ lastCount: items.length });
+    // Rendement de la recherche : sert à la relancer plus souvent.
+    const { searches } = await get({ searches: [] });
+    const search = searches.find((q) => q.url === scanning.url);
+    if (search) {
+      search.runs = (search.runs || 0) + 1;
+      search.hits = (search.hits || 0) + items.filter((i) => deals[i.id] && !known.has(i.id)).length;
+      await set({ searches });
+    }
     await endScan();
   }
   return reply;
@@ -189,10 +200,12 @@ async function tick() {
   const { searches, watching } = await get({ searches: [], watching: false });
   if (!watching || paused((await settings()).pauseHours, new Date().getHours())) return;
   const now = Date.now();
-  const due = searches.filter((q) => now >= (q.nextAt || 0)).sort((a, b) => (a.nextAt || 0) - (b.nextAt || 0))[0];
+  if (!(await budget())) return;
+  const due = VDHPlan.pick(searches.filter((q) => now >= (q.nextAt || 0)), now, 1, MIN_INTERVAL)[0];
   if (!due) return;
   const every = Math.max(MIN_INTERVAL, due.minutes || 5) * 60e3;
   due.nextAt = now + every * (1 + Math.random() * 0.3);
+  due.lastAt = now;
   await set({ searches });
   await openScan(due);
 }
@@ -201,8 +214,13 @@ async function openScan(search) {
   const url = new URL(search.url);
   url.searchParams.set("order", "newest_first");
   const tab = await chrome.tabs.create({ url: url.href, active: false });
-  await chrome.storage.session.set({ scanning: { tabId: tab.id, startedAt: Date.now() } });
+  await chrome.storage.session.set({ scanning: { tabId: tab.id, startedAt: Date.now(), url: search.url },
+    opened: [...(await recent()), Date.now()] });
 }
+
+// Plafond global de pages par heure.
+const recent = async () => ((await chrome.storage.session.get("opened")).opened || []).filter((t) => Date.now() - t < 3600e3);
+const budget = async () => Math.max(0, PER_HOUR - (await recent()).length);
 
 // ---- Actualisation à l'ouverture de l'extension : pas besoin d'aller sur Vinted ----
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -215,20 +233,13 @@ async function waitIdle(seconds) {
   await endScan();
 }
 
-// Recherches créées toutes seules au premier lancement : rien à saisir.
-const STARTERS = ["nike veste", "adidas veste", "carhartt veste", "ralph lauren pull", "the north face doudoune", "nike sweat",
-  "adidas sweat", "carhartt pantalon", "ralph lauren chemise", "the north face veste", "lacoste sweat", "levis jean"];
-
+// Recherches créées toutes seules : rien à saisir.
 async function seed() {
   const { searches, seeded } = await get({ searches: [], seeded: false });
-  if (seeded) return; // des recherches supprimées ne reviennent pas
+  if (seeded === 2) return; // des recherches supprimées ne reviennent pas
   const { domain } = await settings();
-  for (const query of STARTERS) {
-    const url = new URL(`https://${domain}/catalog`);
-    url.searchParams.set("search_text", query);
-    if (!searches.some((q) => q.url === url.href)) searches.push({ name: query, url: url.href, minutes: 10 });
-  }
-  await set({ searches, seeded: true });
+  const known = new Set(searches.map((q) => q.url));
+  await set({ searches: [...searches, ...VDHPlan.searches(domain).filter((q) => !known.has(q.url))], seeded: 2 });
 }
 
 async function refresh() {
@@ -241,9 +252,11 @@ async function refresh() {
       return {};
     }
     const { searches } = await get({ searches: [] });
-    // Au plus 6 recherches, et jamais la même deux fois en moins de 3 minutes.
-    const due = searches.filter((q) => Date.now() - (q.lastAt || 0) > MIN_INTERVAL * 60e3)
-      .sort((a, b) => (a.lastAt || 0) - (b.lastAt || 0)).slice(0, 6);
+    const due = VDHPlan.pick(searches, Date.now(), Math.min(PER_OPEN, await budget()), MIN_INTERVAL);
+    if (!due.length && searches.length && !(await budget())) {
+      await progress(`Plafond de ${PER_HOUR} pages par heure atteint : reprise un peu plus tard.`);
+      return {};
+    }
     let empty = 0;
     for (const [i, q] of due.entries()) {
       await progress(`Recherche ${i + 1}/${due.length} : ${q.name}…`);
@@ -262,7 +275,7 @@ async function refresh() {
         return {};
       }
       if (!(await session("lastCount"))) empty++;
-      if (i < due.length - 1) await sleep(3000 + Math.random() * 4000);
+      if (i < due.length - 1) await sleep(4000 + Math.random() * 4000);
     }
     await progress(empty ? `${empty} recherche(s) sans annonce lue : ouvre Vinted et lance le Diagnostic.`
       : due.length ? `À jour (${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}).`
@@ -377,7 +390,7 @@ async function buy(id) {
 
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   const done = (p) => { p.then(respond, (e) => respond({ error: e.message })); return true; };
-  if (msg.type === "observe") return done(locked(() => observe(msg.items, sender.tab?.id)));
+  if (msg.type === "observe") return done(locked(() => observe(msg.items, sender.tab?.id, msg.capped)));
   if (msg.type === "ignore") return done(locked(async () => {
     const { deals, ignored } = await get({ deals: {}, ignored: [] });
     delete deals[msg.id];
